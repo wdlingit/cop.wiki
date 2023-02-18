@@ -200,9 +200,23 @@ Becase we did filtering twice (when Mapping.pl and when transferring coordinate)
 
 ### Mapping to genome
 
+Use the filtered FASTA from the last mapping stage. The following `Mapping.pl` command applied a blat wrapper for read mapping.Parameter meaning of `Mapping.pl`:
+
+1. `-split 7`: fork 7 processes for running blat (blat is not threaded)
+1. `x`: no meaning but needed
+1. `root-ctr-0h-r1.rnaseqJunction.filtered.fasta`: input read file
+1. `root-ctr-0h-r1.genome.bam`: the desired output BAM filename
+1. `MappingBlat.pl`: ask our blat wrapper to do the mapping
+1. `-unmap`: blat will not include unmapped reads in its PSL format, this wrapper option is for including unmapped records in the output SAM
+1. `-md`: this wrapper option is for include MD tags in output SAM
+1. `-target DB/TAIR10_chr_all.fas`: taking `DB/TAIR10_chr_all.fas` as the reference for mapping
+1. `-q=rna -t=dna`: blat options for mapping rna queries to dna sequences
+
+.
+
 	ubuntu@ubuntu20:~$ Mapping.pl -split 7 x root-ctr-0h-r1.rnaseqJunction.filtered.fasta root-ctr-0h-r1.genome.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna
 	Split processing...done
-	Total query reads: 4794937
+	Total query reads: 4795394
 	Loaded 119667750 letters in 7 sequences
 	Loaded 119667750 letters in 7 sequences
 	Loaded 119667750 letters in 7 sequences
@@ -210,34 +224,43 @@ Becase we did filtering twice (when Mapping.pl and when transferring coordinate)
 	Loaded 119667750 letters in 7 sequences
 	Loaded 119667750 letters in 7 sequences
 	Loaded 119667750 letters in 7 sequences
-	Searched 21495081 bases in 684991 sequences
-	Searched 21343664 bases in 684991 sequences
-	Searched 21312703 bases in 684991 sequences
-	Searched 21170358 bases in 684991 sequences
-	Searched 21350288 bases in 684991 sequences
-	Searched 21162572 bases in 684991 sequences
-	Searched 21345029 bases in 684991 sequences
+	Searched 21172266 bases in 685057 sequences
+	Searched 21314798 bases in 685057 sequences
+	Searched 21352320 bases in 685057 sequences
+	Searched 21164632 bases in 685057 sequences
+	Searched 21495564 bases in 685052 sequences
+	Searched 21345796 bases in 685057 sequences
+	Searched 21347274 bases in 685057 sequences
 	[bam_sort_core] merging from 1 files and 1 in-memory blocks...
-	Total SAM output reads: 4794937
+	Total SAM output reads: 4795394
 
-(ID95 J2 minB8 filtering)
+Because Ribo-seq reads are short and might be noisily mapped to the genome, a number of filters were applied to alignments made by blat:
 
-	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/rackJ/rackj.jar:/home/ubuntu/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.genome.bam -O /dev/stdout -Un root-ctr-0h-r1.genome.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo root-ctr-0h-r1.genome.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+1. `-filter ID 0.95`: accepts only with identity>=0.95
+1. `-filter J 2 -filter minB 8`: by connecting indel shorter than 2bps, all alignment blocks should be no shorter than 8bps
+1. `-filter ExactEnds 4`: alignment ends (4bps each) should be matching bases
+1. `-filter indel deletion -mode maximum -max 1000`: intronic gap cannot be longer than 1000bps
 
-(merge)
+.
+
+	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.genome.bam -O /dev/stdout -Un root-ctr-0h-r1.genome.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo root-ctr-0h-r1.genome.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+
+Finally, we merged the three BAM files together into root-ctr-0h-r1.merged.bam. Note that this file is sort-by-name.
 
 	ubuntu@ubuntu20:~$ samtools merge -fn root-ctr-0h-r1.merged.bam root-ctr-0h-r1.transcriptome.translated.bam root-ctr-0h-r1.rnaseqJunction.translated.bam root-ctr-0h-r1.genome.pass.bam
 	[W::bam_merge_core2] No @HD tag found.
 
-(mapped read counts)
+The following command is for reporting accepted read counts at each stage. It should take time, especially when there are a number of samples. You may like to append ` | head -100` after `samtools view $_` to see if the command is working.
 
 	ubuntu@ubuntu20:~$ ls *.pass.bam *.translated.bam | perl -ne 'chomp; /(.+?)\.(.+?)\./; print "FILE: $1 $2\n"; system "samtools view $_"' | perl -ne 'chomp; if(/^FILE:\s(\S+)\s(\S+)/){ $file=$1; $tag=$2; $files{$file}=1; $tags{$tag}=1; }else{ @t=split; $cnt{$file}{$tag}++ if $t[0] ne $last; $last=$t[0] } if(eof){ for $t (sort keys %tags){ print "\t$t" } print "\n"; for $f (sort keys %files){ print "$f"; for $t (sort keys %tags){ if(exists $cnt{$f}{$t}){ print "\t$cnt{$f}{$t}" }else{ print "\t0" } } print "\n" } }'
 			genome  rnaseqJunction  transcriptome
-	root-ctr-0h-r1  293132  3270    26711476
+	root-ctr-0h-r1  293156  2813    26711476
 
-(conduct counting targets: mRNA, ncRNA, lncRNA)
+### Read counting and RPKM computation
 
-	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/rackJ/rackj.jar misc.ModelCGFF -GFF3 Araport11_GFF3_genes_transposons.201606.gff -O target -GRE gene mRNA:lnc_RNA:ncRNA five_prime_UTR:exon:three_prime_UTR:CDS -IP true
+In this corresponding study, we are interested in Ribo-seq expression levels in mRNA, lnc_RNA, and ncRNA. For this time, we don't apply the `misc.CanonicalGFF` program for coordinate extraction because mRNA records under transposable_element_gene also got exon children. To avoid mistakenly include those TE genes, we applied the `misc.ModelCGFF` program. The parameter `-GRE gene mRNA:lnc_RNA:ncRNA five_prime_UTR:exon:three_prime_UTR:CDS` is extracting records rooted under gene records so that TE genes would be avoided.
+
+	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.ModelCGFF -GFF3 Araport11_GFF3_genes_transposons.201606.gff -O target -GRE gene mRNA:lnc_RNA:ncRNA five_prime_UTR:exon:three_prime_UTR:CDS -IP true
 	ID attribute (-idAttr) not assigned, using default: ID
 	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
 	program: ModelCGFF
@@ -249,9 +272,9 @@ Becase we did filtering twice (when Mapping.pl and when transferring coordinate)
 	representative list (-rep): null
 	output prefix (-O): target
 
-(read counting & RPKM computation)
+Taking `target.cgff` (containing exon coordinates of mRNA, lnc_RNA, and ncRNA) and the merged BAM file (note: sort-by-name) together, we are able to do read counting using `rnaseq.RPKMComputer` for collected genes (i.e.: mRNA, lnc_RNA, and ncRNA). The option `-direction true` is asking the program to do counting only if a read and a gene is in the same orientation. The option `-geneOnly true` is asking the program to take only gene-mapping reads for library size when computing RPKMs. This should avoiding affection from reads mapping to other gene categories.
 
-	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/rackJ/rackj.jar:/home/ubuntu/sam-1.89.jar rnaseq.RPKMComputer -GFF DB/target.cgff -M SAM root-ctr-0h-r1.merged.bam -O root-ctr-0h-r1 -direction true -geneOnly true
+	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar rnaseq.RPKMComputer -GFF DB/target.cgff -M SAM root-ctr-0h-r1.merged.bam -O root-ctr-0h-r1 -direction true -geneOnly true
 	program: RPKMComputer
 	canonical GFF filename (-GFF): DB/target.cgff
 	mapping method/filename (-M):
@@ -267,6 +290,26 @@ Becase we did filtering twice (when Mapping.pl and when transferring coordinate)
 	RPKM by gene-mapping reads only (-geneOnly): true
 	model filename (-model): null
 
-	#uniq reads: 3024310
+	#uniq reads: 3024178
 	#multi reads: 158571
-	#mapped reads: 3182881
+	#mapped reads: 3182749
+
+Output files were all prefixed by `root-ctr-0h-r1` and the `.geneRPKM` file is the most important for our purpose. This is a tab-delimited file and columns are for:
+
+1. gene ID. All RPKMComputer computations with the same `-GFF` input will output tables containing the same number of rows and the same order of genes.
+1. gene length in Kbps
+1. read counts of this genes, uniq-reads + multi-reads
+1. RPKM value based on read counts in the last column
+1. ratio of multi-reads in read counts. That is, `#uniq-read = #read*(1-multiRatio)`
+
+.
+
+	ubuntu@ubuntu20:~$ head -8 root-ctr-0h-r1.geneRPKM
+	#GeneID Length(Kbps)    #Reads  RPKM    multi/ALL       format:.geneRPKM
+	AT1G01010       1.688   99.0    18.427242958689508      0.0
+	AT1G01020       1.329   24.0    5.673928652533076       0.0
+	AT1G03987       0.272   0.0     0.0     0.0
+	AT1G01030       1.836   0.0     0.0     0.0
+	AT1G01040       6.279   63.0    3.152446145157382       0.0
+	AT1G01050       1.184   303.2253906671282       80.46582558074503       0.023828449
+	AT1G01060       2.763   45.0    5.117162852345587       0.0
