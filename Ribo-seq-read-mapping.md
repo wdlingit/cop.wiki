@@ -2,7 +2,7 @@ This document describes a number of bioinformatics steps in a STAR protocol. Ref
 
 Assuming that a fastq.gz file of one single arabidopsis Ribo-seq sample to be processed. The aim is to remove tRNA, rRNA, snoRNA, snRNA, and miRNA reads first, and to take all other reads for counting.
 
-### parse GFF3 annotation file
+### Removing reads from tRNA, rRNA, snoRNA, snRNA, and miRNA
 
 Java program `misc.GffTree` was adopted for parsing _feature tree_ of the given [GFF3](https://asia.ensembl.org/info/website/upload/gff3.html) file. This usually helps me to decide how to extract sequences of specific genomic features.
 
@@ -101,14 +101,15 @@ The following command is for: extracting the Ribo-seq fastq.gz file into a text 
 1. `-ID 0.95`: wrapper option for filtering alignments by identity>=0.95 (identity=#matching bases/read length)
 1. `-SamTmp root-ctr-0h-r1.filter.tmp.sam`: save non-mapping reads and reads with identity<0.95 into the specified file
 
-    ubuntu@ubuntu20:~$ gzip -dc src/root-ctr-0h-r1.fastq.gz > root-ctr-0h-r1.fastq; Mapping.pl x root-ctr-0h-r1.fastq root-ctr-0h-r1.filter.bam MappingBowtie.pl -target DB/filterBase -p 7 -k 30 --gbar 151 --sensitive -ID 0.95 -SamTmp root-ctr-0h-r1.filter.tmp.sam; rm root-ctr-0h-r1.fastq
+.
 
+	ubuntu@ubuntu20:~$ gzip -dc src/root-ctr-0h-r1.fastq.gz > root-ctr-0h-r1.fastq; Mapping.pl x root-ctr-0h-r1.fastq root-ctr-0h-r1.filter.bam MappingBowtie.pl -target DB/filterBase -p 7 -k 30 --gbar 151 --sensitive -ID 0.95 -SamTmp root-ctr-0h-r1.filter.tmp.sam; rm root-ctr-0h-r1.fastq
 	Total query reads: 58082938
 	([Bowtie]29946_Query1.fasta) SAM ID filter (0.95) reads: 58082938 -> 26290949
 	[bam_sort_core] merging from 15 files and 1 in-memory blocks...
 	Total SAM output reads: 26290949
 
-(collect pass reads and retain only 25~50bp long reads)
+In so doing, `root-ctr-0h-r1.filter.tmp.sam` is storing Ribo-seq reads not mapping to those undesired RNAs. `sam2fas.pl` was adopted for translating SAM records into FASTA. The perl one-liner `perl -ne` is to retain reads with lengths between 25bps to 50bps. `root-ctr-0h-r1.pass1.fasta` is the read file we are going to process in the next step.
 
 	ubuntu@ubuntu20:~$ sam2fas.pl root-ctr-0h-r1.filter.tmp.sam root-ctr-0h-r1.pass0.fasta
 	(SAM to FASTA) root-ctr-0h-r1.filter.tmp.sam -> root-ctr-0h-r1.pass0.fasta
@@ -132,7 +133,9 @@ The following command is for: extracting the Ribo-seq fastq.gz file into a text 
 
 	ubuntu@ubuntu20:~/DB$ bowtie2-build araport11.transcriptome.fasta araport11.transcriptome
 
-(map reads to Araport11 transcriptome, keep alignments with >=95% identity)
+### Mapping reads to Araport11 transcriptome
+
+Again, we apply 
 
 	ubuntu@ubuntu20:~$ Mapping.pl x root-ctr-0h-r1.pass1.fasta root-ctr-0h-r1.transcriptome.bam MappingBowtie.pl -target DB/araport11.transcriptome -p 7 -k 30 --gbar 151 --sensitive -ID 0.95 -SamTmp root-ctr-0h-r1.transcriptome.filtered.sam
 	Total query reads: 31509683
