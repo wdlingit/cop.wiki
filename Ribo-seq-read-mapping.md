@@ -4,7 +4,7 @@ Assuming that a fastq.gz file of one single arabidopsis Ribo-seq sample to be pr
 
 ### parse GFF3 annotation file
 
-The java program `misc.GffTree` was adopted for parsing _feature tree_ of the given [GFF3](https://asia.ensembl.org/info/website/upload/gff3.html) file. This usually helps me to decide how to extract sequences of specific genomic features.
+Java program `misc.GffTree` was adopted for parsing _feature tree_ of the given [GFF3](https://asia.ensembl.org/info/website/upload/gff3.html) file. This usually helps me to decide how to extract sequences of specific genomic features.
 
 	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/rackJ/rackj.jar misc.GffTree -I Araport11_GFF3_genes_transposons.201606.gff
 	ID attribute (-idAttr) not assigned, using default: ID
@@ -14,7 +14,7 @@ The java program `misc.GffTree` was adopted for parsing _feature tree_ of the gi
 	ID attribute (-idAttr): ID
 	parent attribute list (-parentAttr): [Parent, Derives_from]
 
-Parsing `Araport11_GFF3_genes_transposons.201606.gff` (from the TAIR database) gives a text file named `Araport11_GFF3_genes_transposons.201606.gff.features`. 
+Parsing `Araport11_GFF3_genes_transposons.201606.gff` (from the TAIR database) gives a text file named `Araport11_GFF3_genes_transposons.201606.gff.features`. This file tells parent-child relationships between genomic features, with asterisked features been assigned `ID` in the GFF3 file. For example, there are `exon` region(s) for `lnc_RNA`. So by concatenating `exon` region(s) of one `lnc_RNA`, we _may_ have exact sequence regions of the `lnc_RNA` object.
 
     ubuntu@ubuntu20:~/DB$ cat Araport11_GFF3_genes_transposons.201606.gff.features
     GffRoot
@@ -57,7 +57,7 @@ Parsing `Araport11_GFF3_genes_transposons.201606.gff` (from the TAIR database) g
         mRNA*
           exon*
 
-(extract coordinates of tRNAs, miRNAs, siRNAs, snoRNAs, snRNAs and rRNAs)
+Java program misc.CanonicalGFF was adopted for extracting coordinates of tRNA, rRNA, snoRNA, snRNA, and miRNA. Our aim is to remove reads mapping to these RNA categories so we are going to extracting their sequences and mapping reads to them. Recall that in the `features` file we see `exon` under tRNA, rRNA, snoRNA, and snRNA. Also miRNA under miRNA_primary_transcript, where it was found that miRNA records are like mature miRNAs and miRNA_primary_transcript records are like precursors. So extracting exon regions for tRNA, rRNA, snoRNA and snRNA AND extracting miRNA_primary_transcript (but not miRNA) regions for miRNA_primary_transcript should be desirable. The two parameters of the `-GE` options are telling the parent-child combinations to be extracted.
 
 	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -GE tRNA:snoRNA:snRNA:rRNA:miRNA_primary_transcript exon:miRNA_primary_transcript -O filter.cgff
 	ID attribute (-idAttr) not assigned, using default: ID
@@ -70,17 +70,43 @@ Parsing `Araport11_GFF3_genes_transposons.201606.gff` (from the TAIR database) g
 	parent attribute list (-parentAttr)): [Parent, Derives_from]
 	intron preserving (-IP)): false
 
-(generate sequences of filter references for read mapping)
+The following example should show how `misc.CanonicalGff` works: coordinates of exon records under tRNA AT1G11010.1 were collected under AT1G11010.1 in the `.cgff` file.
+
+	ubuntu@ubuntu20:~/DB$ grep AT1G11010.1 Araport11_GFF3_genes_transposons.201606.gff
+	Chr1    Araport11       tRNA    3676607 3676691 38      +       .       ID=AT1G11010.1;Parent=AT1G11010;Note=tRNA-Met;computational_description=pre-tRNA-tRNA-Met (anticodon: CAT);Dbxref=gene:1005715222;Name=AT1G11010.1
+	Chr1    Araport11       exon    3676607 3676645 38      +       .       ID=AT1G11010:exon:1;Parent=AT1G11010.1;Name=AT1G11010:exon:1
+	Chr1    Araport11       exon    3676656 3676691 38      +       .       ID=AT1G11010:exon:2;Parent=AT1G11010.1;Name=AT1G11010:exon:2
+
+	ubuntu@ubuntu20:~/DB$ head -1472 filter.cgff | tail -n 3
+	>AT1G11010.1    Chr1    3676607 3676691 +
+	3676607 3676645
+	3676656 3676691
+
+Base on these extracted coordinate, perl script `SeqGen.pl` was adopted for extracting sequences. After that, we applied `bowtie2-build` to make them into a bowtie2 database so that we can map Ribo-seq reads to them for filtering.
 
 	ubuntu@ubuntu20:~/DB$ SeqGen.pl filter.fasta TAIR10_chr_all.fas filter.cgff
 
 	ubuntu@ubuntu20:~/DB$ bowtie2-build filter.fasta filterBase
 
-	ubuntu@ubuntu20:~$ gzip -dc src/root-ctr-0h-r1.fastq.gz > root-ctr-0h-r1.fastq; Mapping.pl x root-ctr-0h-r1.fastq root-ctr-0h-r1.filter.bam MappingBowtie.pl -target DB/filterBase -p 7 -k 30 --gbar 151 --sensitive -ID 0.95 -SamTmp root-ctr-0h-r1.filter.tmp.sam; rm root-ctr-0h-r1.fastq
-	Total query reads: 58082938
-	([Bowtie]29946_Query1.fasta) SAM ID filter (0.95) reads: 58082938 -> 26290949
-	[bam_sort_core] merging from 15 files and 1 in-memory blocks...
-	Total SAM output reads: 26290949
+The following command is for: extracting the Ribo-seq fastq.gz file into a text fastq, mapping these Ribo-seq reads using the `Mapping.pl` script, and finally remove the extracted text fastq. Parameter meaning of `Mapping.pl`:
+
+1. `x`: no meaning but needed
+1. `root-ctr-0h-r1.fastq`: the extracted fastq file
+1. `root-ctr-0h-r1.filter.bam`: the desired output BAM filename
+1. `MappingBowtie.pl`: ask our bowtie2 wrapper to do the mapping
+1. `-target DB/filterBase`: by taking `DB/filterBase` as the reference for mapping
+1. `-p 7`: bowtie2 option for using 7 threads (the VM running the example got 8 vCPUs)
+1. `-k 30 --sensitive`: bowtie2 option for reporting at most 30 alignments under the `sensitive` criterion. It should be notice that bowtie2 tends to report exactly one alignment without `-k 30`
+1. `--gbar 151`: bowtie2 option for not opening gap for first 151bps in reads (and our reads are all shorter than 151bps)
+1. `-ID 0.95`: wrapper option for filtering alignments by identity>=0.95 (identity=#matching bases/read length)
+1. `-SamTmp root-ctr-0h-r1.filter.tmp.sam`: save non-mapping reads and reads with identity<0.95 into the specified file
+
+    ubuntu@ubuntu20:~$ gzip -dc src/root-ctr-0h-r1.fastq.gz > root-ctr-0h-r1.fastq; Mapping.pl x root-ctr-0h-r1.fastq root-ctr-0h-r1.filter.bam MappingBowtie.pl -target DB/filterBase -p 7 -k 30 --gbar 151 --sensitive -ID 0.95 -SamTmp root-ctr-0h-r1.filter.tmp.sam; rm root-ctr-0h-r1.fastq
+
+    Total query reads: 58082938
+    ([Bowtie]29946_Query1.fasta) SAM ID filter (0.95) reads: 58082938 -> 26290949
+    [bam_sort_core] merging from 15 files and 1 in-memory blocks...
+    Total SAM output reads: 26290949
 
 (collect pass reads and retain only 25~50bp long reads)
 
