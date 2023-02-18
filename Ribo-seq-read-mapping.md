@@ -1,6 +1,10 @@
 This document describes a number of bioinformatics steps in a STAR protocol. Refer the [environment setting](General-setup) if needed.
 
+Assuming that a fastq.gz file of one single arabidopsis Ribo-seq sample to be processed. The aim is to remove tRNA, rRNA, snoRNA, snRNA, and miRNA reads first, and to take all other reads for counting.
+
 ### parse GFF3 annotation file
+
+The java program `misc.GffTree` was adopted for parsing _feature tree_ of the given [GFF3](https://asia.ensembl.org/info/website/upload/gff3.html) file. This usually helps me to decide how to extract sequences of specific genomic features.
 
 	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/rackJ/rackj.jar misc.GffTree -I Araport11_GFF3_genes_transposons.201606.gff
 	ID attribute (-idAttr) not assigned, using default: ID
@@ -9,6 +13,8 @@ This document describes a number of bioinformatics steps in a STAR protocol. Ref
 	input GFF file (-I): Araport11_GFF3_genes_transposons.201606.gff
 	ID attribute (-idAttr): ID
 	parent attribute list (-parentAttr): [Parent, Derives_from]
+
+Parsing `
 
 	ubuntu@ubuntu20:~/DB$ cat Araport11_GFF3_genes_transposons.201606.gff.features
 	GffRoot
