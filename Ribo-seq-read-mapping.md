@@ -1,6 +1,6 @@
 This document describes a number of bioinformatics steps in a STAR protocol. Refer the [environment setting](General-setup) if needed.
 
-Assuming that a fastq.gz file of one single arabidopsis Ribo-seq sample to be processed. The aim is to remove tRNA, rRNA, snoRNA, snRNA, and miRNA reads first, and to take all other reads for counting.
+Assuming that a fastq.gz file of adapter removed reads of one single arabidopsis Ribo-seq sample to be processed. The aim is to remove tRNA, rRNA, snoRNA, snRNA, and miRNA reads first, and to take all other reads for counting.
 
 ### Removing reads from tRNA, rRNA, snoRNA, snRNA, and miRNA
 
@@ -57,7 +57,7 @@ Parsing `Araport11_GFF3_genes_transposons.201606.gff` (from the TAIR database) g
         mRNA*
           exon*
 
-Java program misc.CanonicalGFF was adopted for extracting coordinates of tRNA, rRNA, snoRNA, snRNA, and miRNA. Our aim is to remove reads mapping to these RNA categories so we are going to extracting their sequences and mapping reads to them. Recall that in the `features` file we see `exon` under tRNA, rRNA, snoRNA, and snRNA. Also miRNA under miRNA_primary_transcript, where it was found that miRNA records are like mature miRNAs and miRNA_primary_transcript records are like precursors. So extracting exon regions for tRNA, rRNA, snoRNA and snRNA AND extracting miRNA_primary_transcript (but not miRNA) regions for miRNA_primary_transcript should be desirable. The two parameters of the `-GE` option are telling the parent-child combinations to be extracted.
+Java program `misc.CanonicalGFF` was adopted for extracting coordinates of tRNA, rRNA, snoRNA, snRNA, and miRNA. Our aim is to remove reads mapping to these RNA categories so we are going to extracting their sequences and mapping reads to them. Recall that in the `features` file we see `exon` under tRNA, rRNA, snoRNA, and snRNA. Also miRNA under miRNA_primary_transcript, where it was found that miRNA records are like mature miRNAs and miRNA_primary_transcript records are like precursors. So extracting exon regions for tRNA, rRNA, snoRNA and snRNA AND extracting miRNA_primary_transcript (but not miRNA) regions for miRNA_primary_transcript should be desirable. The two parameters of the `-GE` option are telling the parent-child combinations to be extracted.
 
 	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -GE tRNA:snoRNA:snRNA:rRNA:miRNA_primary_transcript exon:miRNA_primary_transcript -O filter.cgff
 	ID attribute (-idAttr) not assigned, using default: ID
@@ -153,7 +153,7 @@ Surely, reads without identity>=0.95 to the transcriptome were saved in `root-ct
 
 ### Mapping reads to junction-spanning sequences
 
-(Optional step if the genome got enriched transcriptome annotation)
+This is an _optional_ step. Suggested if the genome got non-enriched transcriptome annotation.
 
 If the genome to be studied got non-enriched genome annotation and there were sufficient RNAseq dataset for inferring non-database splicing junction, it would have been desirable to generate sequenes spanning junctions that are supported by RNAseq and mapping Ribo-seq reads to them. In so doing, it is possible to infer non-dabase junction with Ribo-seq evidence.
 
@@ -207,7 +207,7 @@ Use the filtered FASTA from the last mapping stage. The following `Mapping.pl` c
 1. `root-ctr-0h-r1.rnaseqJunction.filtered.fasta`: input read file
 1. `root-ctr-0h-r1.genome.bam`: the desired output BAM filename
 1. `MappingBlat.pl`: ask our blat wrapper to do the mapping
-1. `-unmap`: blat will not include unmapped reads in its PSL format, this wrapper option is for including unmapped records in the output SAM
+1. `-unmap`: blat will not include unmapped reads in its PSL output, this wrapper option is for including unmapped records in the output SAM
 1. `-md`: this wrapper option is for include MD tags in output SAM
 1. `-target DB/TAIR10_chr_all.fas`: taking `DB/TAIR10_chr_all.fas` as the reference for mapping
 1. `-q=rna -t=dna`: blat options for mapping rna queries to dna sequences
@@ -272,7 +272,7 @@ In this corresponding study, we are interested in Ribo-seq expression levels in 
 	representative list (-rep): null
 	output prefix (-O): target
 
-Taking `target.cgff` (containing exon coordinates of mRNA, lnc_RNA, and ncRNA) and the merged BAM file (note: sort-by-name) together, we are able to do read counting using `rnaseq.RPKMComputer` for collected genes (i.e.: mRNA, lnc_RNA, and ncRNA). The option `-direction true` is asking the program to do counting only if a read and a gene is in the same orientation. The option `-geneOnly true` is asking the program to take only gene-mapping reads for library size when computing RPKMs. This should avoiding affection from reads mapping to other gene categories.
+Taking `target.cgff` (containing exon coordinates of mRNA, lnc_RNA, and ncRNA) and the merged BAM file (note: sort-by-name) together, we are able to do read counting using `rnaseq.RPKMComputer` for collected genes (i.e.: mRNA, lnc_RNA, and ncRNA). The option `-direction true` is asking the program to do counting only if a read and a gene is in the same orientation. The option `-geneOnly true` is asking the program to take only gene-mapping reads for library size when computing RPKMs. This should avoid affection from reads mapping to other gene categories.
 
 	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar rnaseq.RPKMComputer -GFF DB/target.cgff -M SAM root-ctr-0h-r1.merged.bam -O root-ctr-0h-r1 -direction true -geneOnly true
 	program: RPKMComputer
