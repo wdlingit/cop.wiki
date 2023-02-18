@@ -103,10 +103,10 @@ The following command is for: extracting the Ribo-seq fastq.gz file into a text 
 
     ubuntu@ubuntu20:~$ gzip -dc src/root-ctr-0h-r1.fastq.gz > root-ctr-0h-r1.fastq; Mapping.pl x root-ctr-0h-r1.fastq root-ctr-0h-r1.filter.bam MappingBowtie.pl -target DB/filterBase -p 7 -k 30 --gbar 151 --sensitive -ID 0.95 -SamTmp root-ctr-0h-r1.filter.tmp.sam; rm root-ctr-0h-r1.fastq
 
-    Total query reads: 58082938
-    ([Bowtie]29946_Query1.fasta) SAM ID filter (0.95) reads: 58082938 -> 26290949
-    [bam_sort_core] merging from 15 files and 1 in-memory blocks...
-    Total SAM output reads: 26290949
+	Total query reads: 58082938
+	([Bowtie]29946_Query1.fasta) SAM ID filter (0.95) reads: 58082938 -> 26290949
+	[bam_sort_core] merging from 15 files and 1 in-memory blocks...
+	Total SAM output reads: 26290949
 
 (collect pass reads and retain only 25~50bp long reads)
 
