@@ -1,47 +1,53 @@
 
 ### Environment setting
 
-	ubuntu@ubuntu20:~$ wget https://downloads.sourceforge.net/project/rackj/0.99a/rackJ.tar.gz
-	ubuntu@ubuntu20:~$ tar -zxvf rackJ.tar.gz
+	ubuntu@ubuntu20:~$ mkdir Tools
+	ubuntu@ubuntu20:~$ cd Tools/
+
+(download rackJ)
+
+	ubuntu@ubuntu20:~/Tools$ wget https://downloads.sourceforge.net/project/rackj/0.99a/rackJ.tar.gz
+	ubuntu@ubuntu20:~/Tools$ tar -zxvf rackJ.tar.gz
 
 (related package, picard)
 
-	ubuntu@ubuntu20:~$ wget https://downloads.sourceforge.net/project/picard/sam-jdk/1.89/sam-1.89.jar
+	ubuntu@ubuntu20:~/Tools$ wget https://downloads.sourceforge.net/project/picard/sam-jdk/1.89/sam-1.89.jar
 
 (install R for ubuntu, steps from R offical website)
 
-	ubuntu@ubuntu20:~$ sudo apt update -qq
-	ubuntu@ubuntu20:~$ sudo apt install --no-install-recommends software-properties-common dirmngr
-	ubuntu@ubuntu20:~$ wget -qO- https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc | sudo tee -a /etc/apt/trusted.gpg.d/cran_ubuntu_key.asc
-	ubuntu@ubuntu20:~$ sudo add-apt-repository "deb https://cloud.r-project.org/bin/linux/ubuntu $(lsb_release -cs)-cran40/"
-	ubuntu@ubuntu20:~$ sudo apt install --no-install-recommends r-base
+	ubuntu@ubuntu20:~/Tools$ sudo apt update -qq
+	ubuntu@ubuntu20:~/Tools$ sudo apt install --no-install-recommends software-properties-common dirmngr
+	ubuntu@ubuntu20:~/Tools$ wget -qO- https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc | sudo tee -a /etc/apt/trusted.gpg.d/cran_ubuntu_key.asc
+	ubuntu@ubuntu20:~/Tools$ sudo add-apt-repository "deb https://cloud.r-project.org/bin/linux/ubuntu $(lsb_release -cs)-cran40/"
+	ubuntu@ubuntu20:~/Tools$ sudo apt install --no-install-recommends r-base
 
 (install bioperl, necessary perl libraries, make, and java compiler)
 
-	ubuntu@ubuntu20:~$ sudo apt install bioperl make openjdk-11-jdk-headless
-	ubuntu@ubuntu20:~$ sudo cpan Statistics::Distributions
-	ubuntu@ubuntu20:~$ sudo cpan Statistics::R
-
-(set PATH environment)
-
-	ubuntu@ubuntu20:~$ export PATH=/home/ubuntu/rackJ/scripts:$PATH
-	ubuntu@ubuntu20:~$ export INC="/home/ubuntu/rackJ/scripts/PerlLib"
+	ubuntu@ubuntu20:~/Tools$ sudo apt install bioperl make openjdk-11-jdk-headless
+	ubuntu@ubuntu20:~/Tools$ sudo cpan Statistics::Distributions
+	ubuntu@ubuntu20:~/Tools$ sudo cpan Statistics::R
 
 (download & install bowtie2)
 
-	ubuntu@ubuntu20:~$ sudo apt install unzip
-	ubuntu@ubuntu20:~$ sudo apt install python
-	ubuntu@ubuntu20:~$ wget https://downloads.sourceforge.net/project/bowtie-bio/bowtie2/2.4.4/bowtie2-2.4.4-linux-x86_64.zip
-	ubuntu@ubuntu20:~$ unzip bowtie2-2.4.4-linux-x86_64.zip
-
-	ubuntu@ubuntu20:~$ export PATH=/home/ubuntu/bowtie2-2.4.4-linux-x86_64:$PATH
+	ubuntu@ubuntu20:~/Tools$ sudo apt install unzip
+	ubuntu@ubuntu20:~/Tools$ sudo apt install python
+	ubuntu@ubuntu20:~/Tools$ wget https://downloads.sourceforge.net/project/bowtie-bio/bowtie2/2.4.4/bowtie2-2.4.4-linux-x86_64.zip
+	ubuntu@ubuntu20:~/Tools$ unzip bowtie2-2.4.4-linux-x86_64.zip
 
 (download & install blat)
 
-	ubuntu@ubuntu20:~$ wget https://hgdownload.soe.ucsc.edu/admin/exe/linux.x86_64/blat/blat
+	ubuntu@ubuntu20:~/Tools$ wget https://hgdownload.soe.ucsc.edu/admin/exe/linux.x86_64/blat/blat
 
-	ubuntu@ubuntu20:~$ chmod 755 blat
-	ubuntu@ubuntu20:~$ export PATH=/home/ubuntu:$PATH
+	ubuntu@ubuntu20:~/Tools$ chmod 755 blat
+
+(set PATH environment)
+
+	ubuntu@ubuntu20:~/Tools$ echo "PATH=\"/home/ubuntu/Tools/rackJ/scripts:\$PATH\"" >> ~/.profile
+	ubuntu@ubuntu20:~/Tools$ echo "PATH=\"/home/ubuntu/Tools/bowtie2-2.4.4-linux-x86_64:\$PATH\"" >> ~/.profile
+	ubuntu@ubuntu20:~/Tools$ echo "PATH=\"/home/ubuntu/Tools:\$PATH\"" >> ~/.profile
+	ubuntu@ubuntu20:~/Tools$ echo "INC=\"/home/ubuntu/Tools/rackJ/scripts/PerlLib\"" >> ~/.profile
+	
+	ubuntu@ubuntu20:~/Tools$ source ~/.profile
 
 ### parse GFF3 annotation file
 
