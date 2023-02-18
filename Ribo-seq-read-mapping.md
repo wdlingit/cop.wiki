@@ -1,3 +1,4 @@
+This document describes a number of bioinformatics steps in a STAR protocol. Refer the [environment setting](General-setup) if needed.
 
 ### parse GFF3 annotation file
 
