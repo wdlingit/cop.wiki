@@ -82,16 +82,16 @@ The following example should show how `misc.CanonicalGff` works: coordinates of 
 	3676607 3676645
 	3676656 3676691
 
-Base on these extracted coordinate, perl script `SeqGen.pl` was adopted for extracting sequences. After that, we applied `bowtie2-build` to make them into a bowtie2 database so that we can map Ribo-seq reads to them for filtering.
+Base on these extracted coordinates, perl script `SeqGen.pl` was adopted for extracting sequences. After that, we applied `bowtie2-build` to make them into a bowtie2 database so that we can map Ribo-seq reads to them for filtering.
 
 	ubuntu@ubuntu20:~/DB$ SeqGen.pl filter.fasta TAIR10_chr_all.fas filter.cgff
 
 	ubuntu@ubuntu20:~/DB$ bowtie2-build filter.fasta filterBase
 
-The following command is for: extracting the Ribo-seq fastq.gz file into a text fastq, mapping these Ribo-seq reads using the `Mapping.pl` script, and finally remove the extracted text fastq. Parameter meaning of `Mapping.pl`:
+The following command is for: extracting the Ribo-seq fastq.gz file into a text FASTQ, mapping these Ribo-seq reads using the `Mapping.pl` script, and finally remove the extracted text FASTQ. Parameter meaning of `Mapping.pl`:
 
 1. `x`: no meaning but needed
-1. `root-ctr-0h-r1.fastq`: the extracted fastq file
+1. `root-ctr-0h-r1.fastq`: the input FASTQ file
 1. `root-ctr-0h-r1.filter.bam`: the desired output BAM filename
 1. `MappingBowtie.pl`: ask our bowtie2 wrapper to do the mapping
 1. `-target DB/filterBase`: by taking `DB/filterBase` as the reference for mapping
@@ -143,7 +143,7 @@ Again, we applied the `Mapping.pl` and the bowtie2 wrapper for read mapping. Sim
 	[bam_sort_core] merging from 13 files and 1 in-memory blocks...
 	Total SAM output reads: 26711476
 
-Because `root-ctr-0h-r1.transcriptome.bam` was mad by mapping reads to the transcriptome, the mapping coordinates in the BAM file would be all corrsonding to transcripts but not the genome. The folloing command was applied to transferring transcriptome coordinates into genome coordinates.
+Because `root-ctr-0h-r1.transcriptome.bam` was mad by mapping reads to the transcriptome, the mapping coordinates in the BAM file would be all corrsonding to transcripts but not the genome. The following command was applied to transferring transcriptome coordinates into genome coordinates.
 
 	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/rackJ/rackj.jar:/home/ubuntu/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.transcriptome.bam -O /dev/stdout -quiet true -filter translation DB/araport11.transcriptome.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo root-ctr-0h-r1.transcriptome.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin
 
