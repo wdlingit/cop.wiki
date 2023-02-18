@@ -14,48 +14,48 @@ The java program `misc.GffTree` was adopted for parsing _feature tree_ of the gi
 	ID attribute (-idAttr): ID
 	parent attribute list (-parentAttr): [Parent, Derives_from]
 
-Parsing `
+Parsing `Araport11_GFF3_genes_transposons.201606.gff` (from the TAIR database) gives a text file named `Araport11_GFF3_genes_transposons.201606.gff.features`. 
 
-	ubuntu@ubuntu20:~/DB$ cat Araport11_GFF3_genes_transposons.201606.gff.features
-	GffRoot
-	  gene*
-		mRNA*
-		  five_prime_UTR*
-		  exon*
-		  CDS*
-		  three_prime_UTR*
-		  protein*
-		lnc_RNA*
-		  exon*
-		antisense_lncRNA*
-		  exon*
-		miRNA_primary_transcript*
-		  miRNA*
-		transcript_region*
-		  exon*
-		tRNA*
-		  exon*
-		antisense_RNA*
-		  exon*
-		snoRNA*
-		  exon*
-		ncRNA*
-		  exon*
-		snRNA*
-		  exon*
-		uORF*
-		rRNA*
-		  exon*
-	  transposable_element*
-		transposon_fragment*
-	  pseudogene*
-		pseudogenic_transcript*
-		  pseudogenic_exon*
-		pseudogenic_tRNA*
-		  pseudogenic_exon*
-	  transposable_element_gene*
-		mRNA*
-		  exon*
+    ubuntu@ubuntu20:~/DB$ cat Araport11_GFF3_genes_transposons.201606.gff.features
+    GffRoot
+      gene*
+        mRNA*
+          five_prime_UTR*
+          exon*
+          CDS*
+          three_prime_UTR*
+          protein*
+        lnc_RNA*
+          exon*
+        antisense_lncRNA*
+          exon*
+        miRNA_primary_transcript*
+          miRNA*
+        transcript_region*
+          exon*
+        tRNA*
+          exon*
+        antisense_RNA*
+          exon*
+        snoRNA*
+          exon*
+        ncRNA*
+          exon*
+        snRNA*
+          exon*
+        uORF*
+        rRNA*
+          exon*
+      transposable_element*
+        transposon_fragment*
+      pseudogene*
+        pseudogenic_transcript*
+          pseudogenic_exon*
+        pseudogenic_tRNA*
+          pseudogenic_exon*
+      transposable_element_gene*
+        mRNA*
+          exon*
 
 (extract coordinates of tRNAs, miRNAs, siRNAs, snoRNAs, snRNAs and rRNAs)
 
