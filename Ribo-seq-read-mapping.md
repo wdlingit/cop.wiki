@@ -116,7 +116,9 @@ In so doing, `root-ctr-0h-r1.filter.tmp.sam` is storing Ribo-seq reads not mappi
 
 	ubuntu@ubuntu20:~$ cat root-ctr-0h-r1.pass0.fasta | perl -ne 'chomp; if(/^>/){ $tmp=$_ }elsif(25<=length($_) && length($_)<=50){ print "$tmp\n$_\n" }' > root-ctr-0h-r1.pass1.fasta
 
-(build Araport11 transcriptome database)
+### Mapping reads to Araport11 transcriptome
+
+Again, `misc.CanonicalGFF` was adopted for collecting coordinates of Araport11 transcriptome, `SeqGen.pl` was for extracting sequences, and `bowtie2-build` was for making them into a bowtie2 reference.
 
 	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport11.transcriptome.cgff -GE mRNA:lnc_RNA:antisense_lncRNA:transcript_region:tRNA:antisense_RNA:snoRNA:ncRNA:snRNA:rRNA five_prime_UTR:exon:CDS:three_prime_UTR -GE miRNA_primary_transcript miRNA_primary_transcript -GE pseudogenic_transcript:pseudogenic_tRNA pseudogenic_exon
 	ID attribute (-idAttr) not assigned, using default: ID
@@ -133,9 +135,7 @@ In so doing, `root-ctr-0h-r1.filter.tmp.sam` is storing Ribo-seq reads not mappi
 
 	ubuntu@ubuntu20:~/DB$ bowtie2-build araport11.transcriptome.fasta araport11.transcriptome
 
-### Mapping reads to Araport11 transcriptome
-
-Again, we apply 
+Again, we applied the `Mapping.pl` and the bowtie2 wrapper for read mapping. Similarily, only alignments with identity>=0.95 were accepted. Non-pass reads were saved in `root-ctr-0h-r1.transcriptome.filtered.sam`.
 
 	ubuntu@ubuntu20:~$ Mapping.pl x root-ctr-0h-r1.pass1.fasta root-ctr-0h-r1.transcriptome.bam MappingBowtie.pl -target DB/araport11.transcriptome -p 7 -k 30 --gbar 151 --sensitive -ID 0.95 -SamTmp root-ctr-0h-r1.transcriptome.filtered.sam
 	Total query reads: 31509683
@@ -143,13 +143,19 @@ Again, we apply
 	[bam_sort_core] merging from 13 files and 1 in-memory blocks...
 	Total SAM output reads: 26711476
 
-(translate to genome coordinate)
+Because `root-ctr-0h-r1.transcriptome.bam` was mad by mapping reads to the transcriptome, the mapping coordinates in the BAM file would be all corrsonding to transcripts but not the genome. The folloing command was applied to transferring transcriptome coordinates into genome coordinates.
 
 	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/rackJ/rackj.jar:/home/ubuntu/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.transcriptome.bam -O /dev/stdout -quiet true -filter translation DB/araport11.transcriptome.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo root-ctr-0h-r1.transcriptome.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin
 
-(collected non-pass reads)
+Surely, reads without identity>=0.95 to the transcriptome were saved in `root-ctr-0h-r1.transcriptome.filtered.sam` and `sam2fas.pl` was applied to saving them into a FASTA file.
 
 	ubuntu@ubuntu20:~$ sam2fas.pl root-ctr-0h-r1.transcriptome.filtered.sam root-ctr-0h-r1.transcriptome.filtered.fasta
+
+### Mapping reads to junction-spanning sequences
+
+(Optional step)
+
+If the genome to be studied got non-enriched genome annotation and there were sufficient RNAseq dataset for inferring non-database splicing junction, it would have been desirable to generate sequenes spanning junctions that are supported by RNAseq and mapping Ribo-seq reads to them. In so doing, it is possible to infer non-dabase junction with Ribo-seq evidence.
 
 (create RNAseq-support junction-spanning sequences)
 
