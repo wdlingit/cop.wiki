@@ -147,40 +147,58 @@ Because `root-ctr-0h-r1.transcriptome.bam` was mad by mapping reads to the trans
 
 	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/rackJ/rackj.jar:/home/ubuntu/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.transcriptome.bam -O /dev/stdout -quiet true -filter translation DB/araport11.transcriptome.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo root-ctr-0h-r1.transcriptome.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin
 
-Surely, reads without identity>=0.95 to the transcriptome were saved in `root-ctr-0h-r1.transcriptome.filtered.sam` and `sam2fas.pl` was applied to saving them into a FASTA file.
+Surely, reads without identity>=0.95 to the transcriptome were saved in `root-ctr-0h-r1.transcriptome.filtered.sam` and `sam2fas.pl` was applied to saving them into the FASTA file `root-ctr-0h-r1.transcriptome.filtered.fasta`.
 
 	ubuntu@ubuntu20:~$ sam2fas.pl root-ctr-0h-r1.transcriptome.filtered.sam root-ctr-0h-r1.transcriptome.filtered.fasta
 
 ### Mapping reads to junction-spanning sequences
 
-(Optional step)
+(Optional step if the genome got enriched transcriptome annotation)
 
 If the genome to be studied got non-enriched genome annotation and there were sufficient RNAseq dataset for inferring non-database splicing junction, it would have been desirable to generate sequenes spanning junctions that are supported by RNAseq and mapping Ribo-seq reads to them. In so doing, it is possible to infer non-dabase junction with Ribo-seq evidence.
 
-(create RNAseq-support junction-spanning sequences)
+The following example is showing how to use java program `special.JunctionCGFF` to extract junction information supported by RNAseq data (in BAM files). It reads multiple BAM files of RNAseq datasets, excludes alignments with fragile blocks (shorter than 10bps), adopts splicing junctions supported by 10 or more reads, and avoiding defined splicing junction in `araport11.transcriptome.cgff`. For each splicing junction, flanking 49bps were included for sequence extraction.
 
-	(... TBF)
+    ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar special.JunctionCGFF -M SAM RNAseq_1.bam -M SAM RNAseq_2.bam -O RNAseqJunction -minB 10 -minDepth 10 -minSplicingPos 4 -flanking 49 -model araport11.transcriptome.cgff
 
-	ubuntu@ubuntu20:~/DB$ SeqGen.pl RNAseqJunction.fasta TAIR10_chr_all.fas RNAseqJunction.cgff
+The output is `RNAseqJunction.cgff` so we use it to extract sequences and make them into a bowtie2 reference.
 
-	ubuntu@ubuntu20:~/DB$ bowtie2-build RNAseqJunction.fasta RNAseqJunction
+    ubuntu@ubuntu20:~/DB$ SeqGen.pl RNAseqJunction.fasta TAIR10_chr_all.fas RNAseqJunction.cgff
 
-(map reads to RNAseq-support junction-spanning sequences, keep alignments with >=95% identity)
+    ubuntu@ubuntu20:~/DB$ bowtie2-build RNAseqJunction.fasta RNAseqJunction
+
+Some commands are recommended for further checking. The following one is for making sure that every junction-spanning sequence is 98bp long. Avoiding junctions very close to chromosome ends.
+
+	ubuntu@ubuntu20:~/DB$ cat RNAseqJunction.fasta | perl -ne 'chomp; if(/^>(\S+)/){ $id=$1 }else{ $hash{$id}+=length($_) } if(eof){ for $key (keys %hash){ print "$hash{$key}\n" } }' | perl -ne 'chomp; $hash{$_}++; if(eof){ for $key (sort {$a<=>$b} keys %hash){ print "$key\t$hash{$key}\n" } }'
+	98      57991
+
+The following perl one-liner is to generate coordinate file (`RNAseqJunction.mid.cgff`) that stores the center dimer for each junction-spanning sequence. In so doing, we are able to make sure mapping reads are passing the junctions in some later step.
+
+	ubuntu@ubuntu20:~/DB$ cat RNAseqJunction.fasta | perl -ne 'chomp; if(/^>(\S+)/){ $id=$1 }else{ $hash{$id}+=length($_) } if(eof){ for $key (sort {$a cmp $b} keys %hash){ print "$key\t$hash{$key}\n" } }' | perl -ne 'chomp; ($id,$len)=split; print ">$id\t$id\t".($len/2)."\t".($len/2+1)."\n".($len/2)."\t".($len/2+1)."\n"' > RNAseqJunction.mid.cgff
+
+Similarily, we applied `Mapping.pl` and a bowtie2 wrapper for mapping reads from the last stage to these junction-spanning sequences. It was noticed that only 3270 reads were mapping to these junction-spanning sequences. This should be because of enriched annotation of arabidopsis.
 
 	ubuntu@ubuntu20:~$ Mapping.pl x root-ctr-0h-r1.transcriptome.filtered.fasta root-ctr-0h-r1.rnaseqJunction.bam MappingBowtie.pl -target DB/RNAseqJunction -p 7 -k 30 --gbar 151 --sensitive -ID 0.95 -SamTmp root-ctr-0h-r1.rnaseqJunction.filtered.sam
 	Total query reads: 4798207
 	([Bowtie]30434_Query1.fasta) SAM ID filter (0.95) reads: 4798207 -> 3270
 	Total SAM output reads: 3270
 
-(translate to genome coordinate)
+Again, alignment coordinates are corresponding to junction-spanning sequences. The following command is for making sure that these reads are spanning the junctions (covering center dimers of junction-spanning sequences) and transferrring read alignments into genome coordinates.
 
-	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/rackJ/rackj.jar:/home/ubuntu/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.rnaseqJunction.bam -O /dev/stdout -quiet true -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo root-ctr-0h-r1.rnaseqJunction.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.rnaseqJunction.bam -O /dev/stdout -Un root-ctr-0h-r1.rnaseqJunction.filtered2.sam -quiet true -filter gene -GFF DB/RNAseqJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo root-ctr-0h-r1.rnaseqJunction.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin
 
-(collected non-pass reads)
+Take a short look at the translated BAM file. It was found that alignments are all containing D operators in their CIGAR strings.
 
-	ubuntu@ubuntu20:~$ sam2fas.pl root-ctr-0h-r1.rnaseqJunction.filtered.sam root-ctr-0h-r1.rnaseqJunction.filtered.fasta
+	ubuntu@ubuntu20:~$ samtools view root-ctr-0h-r1.rnaseqJunction.translated.bam | head -3
+	HWI-ST615:762:H9PFHADXX:1:1101:2712:29480_1:N:0:TTAGGC  16      Chr1    28896241        0       26M192D1M       *       0       0       AGTATTTAACTGGTGGTGGTGGGGACT     *   NM:i:192 XM:i:0  MD:Z:26^TTGTAAACCGGAGGAGGCGAGTAGTGCTTAACCGGTGGTGGTGGGGACTTGTAAACCGGAGGAGGGGAGTAGTATTTAACTGGTGGTGGTGGGGACTTGTAAACCGGAGGAGGGGAGTAATGCTTAACCGGTGGTGGGGGAGACTTGTAAACCGGAGGAGGGGAGTAGTGCTTAACCGGTGGTGGGGGAGAC1
+	HWI-ST615:762:H9PFHADXX:1:1101:2712:29480_1:N:0:TTAGGC  16      Chr1    28896337        0       26M264D1M       *       0       0       AGTATTTAACTGGTGGTGGTGGGGACT     *   NM:i:264 XM:i:0  MD:Z:26^TTGTAAACCGGAGGAGGGGAGTAATGCTTAACCGGTGGTGGGGGAGACTTGTAAACCGGAGGAGGGGAGTAGTGCTTAACCGGTGGTGGGGGAGACTTGTAAACCGGAGGAGGGGAGTAGTGCTTAACCGGTGGTGGGGGAGACTTGTAAACCGGAGGAGGGGAGTAGTGCTTAACCGGTGGTGGGGGAGACTTGTAAACCGGTGGTGGGGGAGACTTGTAAACCGGAGGAGGGGAGTAGTACTTAACCGGTGGTGGGGGAGAC1
+	HWI-ST615:762:H9PFHADXX:1:1101:2712:29480_1:N:0:TTAGGC  16      Chr1    28896241        0       26M144D1M       *       0       0       AGTATTTAACTGGTGGTGGTGGGGACT     *   NM:i:144 XM:i:0  MD:Z:26^TTGTAAACCGGAGGAGGCGAGTAGTGCTTAACCGGTGGTGGTGGGGACTTGTAAACCGGAGGAGGGGAGTAGTATTTAACTGGTGGTGGTGGGGACTTGTAAACCGGAGGAGGGGAGTAATGCTTAACCGGTGGTGGGGGAGAC1
 
-(mapping to genome)
+Becase we did filtering twice (when Mapping.pl and when transferring coordinate), we will have to combine the two filtered SAM files into a FASTA.
+
+	ubuntu@ubuntu20:~$ cat root-ctr-0h-r1.rnaseqJunction.filtered.sam root-ctr-0h-r1.rnaseqJunction.filtered2.sam | sam2fas.pl /dev/stdin root-ctr-0h-r1.rnaseqJunction.filtered.fasta
+
+### Mapping to genome
 
 	ubuntu@ubuntu20:~$ Mapping.pl -split 7 x root-ctr-0h-r1.rnaseqJunction.filtered.fasta root-ctr-0h-r1.genome.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna
 	Split processing...done
