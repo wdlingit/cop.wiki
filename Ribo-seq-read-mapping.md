@@ -6,7 +6,7 @@ Assuming that a fastq.gz file of adapter removed reads of one single arabidopsis
 
 Java program `misc.GffTree` was adopted for parsing _feature tree_ of the given [GFF3](https://asia.ensembl.org/info/website/upload/gff3.html) file. This usually helps me to decide how to extract sequences of specific genomic features.
 
-	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/rackJ/rackj.jar misc.GffTree -I Araport11_GFF3_genes_transposons.201606.gff
+	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.GffTree -I Araport11_GFF3_genes_transposons.201606.gff
 	ID attribute (-idAttr) not assigned, using default: ID
 	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
 	program: GffTree
@@ -59,7 +59,7 @@ Parsing `Araport11_GFF3_genes_transposons.201606.gff` (from the TAIR database) g
 
 Java program `misc.CanonicalGFF` was adopted for extracting coordinates of tRNA, rRNA, snoRNA, snRNA, and miRNA. Our aim is to remove reads mapping to these RNA categories so we are going to extracting their sequences and mapping reads to them. Recall that in the `features` file we see `exon` under tRNA, rRNA, snoRNA, and snRNA. Also miRNA under miRNA_primary_transcript, where it was found that miRNA records are like mature miRNAs and miRNA_primary_transcript records are like precursors. So extracting exon regions for tRNA, rRNA, snoRNA and snRNA AND extracting miRNA_primary_transcript (but not miRNA) regions for miRNA_primary_transcript should be desirable. The two parameters of the `-GE` option are telling the parent-child combinations to be extracted.
 
-	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -GE tRNA:snoRNA:snRNA:rRNA:miRNA_primary_transcript exon:miRNA_primary_transcript -O filter.cgff
+	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -GE tRNA:snoRNA:snRNA:rRNA:miRNA_primary_transcript exon:miRNA_primary_transcript -O filter.cgff
 	ID attribute (-idAttr) not assigned, using default: ID
 	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
 	program: CanonicalGFF
@@ -120,7 +120,7 @@ In so doing, `root-ctr-0h-r1.filter.tmp.sam` is storing Ribo-seq reads not mappi
 
 Again, `misc.CanonicalGFF` was adopted for collecting coordinates of Araport11 transcriptome, `SeqGen.pl` was for extracting sequences, and `bowtie2-build` was for making them into a bowtie2 reference.
 
-	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport11.transcriptome.cgff -GE mRNA:lnc_RNA:antisense_lncRNA:transcript_region:tRNA:antisense_RNA:snoRNA:ncRNA:snRNA:rRNA five_prime_UTR:exon:CDS:three_prime_UTR -GE miRNA_primary_transcript miRNA_primary_transcript -GE pseudogenic_transcript:pseudogenic_tRNA pseudogenic_exon
+	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport11.transcriptome.cgff -GE mRNA:lnc_RNA:antisense_lncRNA:transcript_region:tRNA:antisense_RNA:snoRNA:ncRNA:snRNA:rRNA five_prime_UTR:exon:CDS:three_prime_UTR -GE miRNA_primary_transcript miRNA_primary_transcript -GE pseudogenic_transcript:pseudogenic_tRNA pseudogenic_exon
 	ID attribute (-idAttr) not assigned, using default: ID
 	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
 	program: CanonicalGFF
@@ -145,7 +145,7 @@ Again, we applied the `Mapping.pl` and the bowtie2 wrapper for read mapping. Sim
 
 Because `root-ctr-0h-r1.transcriptome.bam` was mad by mapping reads to the transcriptome, the mapping coordinates in the BAM file would be all corrsonding to transcripts but not the genome. The following command was applied to transferring transcriptome coordinates into genome coordinates.
 
-	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/rackJ/rackj.jar:/home/ubuntu/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.transcriptome.bam -O /dev/stdout -quiet true -filter translation DB/araport11.transcriptome.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo root-ctr-0h-r1.transcriptome.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.transcriptome.bam -O /dev/stdout -quiet true -filter translation DB/araport11.transcriptome.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo root-ctr-0h-r1.transcriptome.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin
 
 Surely, reads without identity>=0.95 to the transcriptome were saved in `root-ctr-0h-r1.transcriptome.filtered.sam` and `sam2fas.pl` was applied to saving them into the FASTA file `root-ctr-0h-r1.transcriptome.filtered.fasta`.
 
