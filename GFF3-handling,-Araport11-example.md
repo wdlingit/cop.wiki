@@ -173,7 +173,7 @@ Since there are gene records that might be mRNA, rRNA, lncRNA... etc (at second 
 	pseudogenic_transcript
 	pseudogenic_tRNA
 
-One direct way to do this is to look these records of second-level features and assign these features to parents. However, it was found that some genes were associated with two kind of second-level features.
+One direct way to do this is to look these records of second-level features and assign these features to parents. However, it was found that some genes were associated with two kinds of second-level features.
 
 	ubuntu@ubuntu20:~$ cat Araport11_GFF3_genes_transposons.current.gff | perl -ne 'if($.==1){ open(FILE,"<second.features"); while($line=<FILE>){ chomp $line; $hash{$line}=1 } close FILE } chomp; @t=split(/\t/); if(exists $hash{$t[2]}){ $t[8].=";"; $t[8]=~/Parent=(.+?);/ || $t[8]=~/Derives_from=(.+?);/; $feature{$1}{$t[2]}=1 } if(eof){ for $k (sort keys %feature){ @features=keys %{$feature{$k}}; print "$k\t@features\n" if @features>1 } }' | head
 	AT1G06150       uORF mRNA
