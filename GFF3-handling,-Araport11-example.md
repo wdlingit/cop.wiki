@@ -262,3 +262,96 @@ Applied `misc.ModelCGFF` for interval coordinate extraction. Note that the `-GRE
 	>AT1G01020.2    Chr1    6788    8737    -       AT1G01020
 	6788    7069
 	7157    7450
+
+### Gene info extraction
+
+File `features` lists interested features and their level in the feature tree.
+
+	ubuntu@ubuntu20:~$ cat features
+	1       gene
+	1       pseudogene
+	1       transposable_element_gene
+	2       mRNA
+	2       lnc_RNA
+	2       antisense_lncRNA
+	2       miRNA_primary_transcript
+	2       transcript_region
+	2       tRNA
+	2       antisense_RNA
+	2       snoRNA
+	2       ncRNA
+	2       snRNA
+	2       rRNA
+	2       pseudogenic_transcript
+	2       pseudogenic_tRNA
+
+Numbers of attributes associated to level-1 features and level-2 features were observed.
+
+	ubuntu@ubuntu20:~$ cat Araport11_GFF3_genes_transposons.fixed.gff | perl -ne 'if($.==1){ open(FILE,"<features"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $feature{$s[1]}=$s[0]; } close FILE; } chomp; @t=split(/\t/); if($feature{$t[2]}==1){ $t[8].=";" if $t[8]!~/;$/; $tmpstr=$t[8]; while($tmpstr=~/^([^,;=]+?)=(.+)$/){ $key=$1; $hash{$key}++; $tmpstr=$2; if($tmpstr=~/(.+?);\s*([\S^=]+?=.+)/){ $val=$1; $tmpstr=$2 }else{ ($val)=$tmpstr=~/(.+);/; $tmpstr=""; } } } if(eof){ for $k (sort keys %hash){ print "$k\t$hash{$k}\n" } }'
+	Alias   1
+	Dbxref  9049
+	ID      38089
+	Name    38065
+	Note    13829
+	computational_description       13538
+	curator_summary 8059
+	description     1069
+	exception       1
+	full_name       9854
+	gbkey   57
+	gene    57
+	gene_synonym    8
+	id2     57
+	locus   23699
+	locus_type      37927
+	nochangenat-description 44
+	part    1
+	partial 1
+	pseudo  3
+	start_range     1
+	symbol  10135
+	ubuntu@ubuntu20:~$ cat Araport11_GFF3_genes_transposons.fixed.gff | perl -ne 'if($.==1){ open(FILE,"<features"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $feature{$s[1]}=$s[0]; } close FILE; } chomp; @t=split(/\t/); if($feature{$t[2]}==2){ $t[8].=";" if $t[8]!~/;$/; $tmpstr=$t[8]; while($tmpstr=~/^([^,;=]+?)=(.+)$/){ $key=$1; $hash{$key}++; $tmpstr=$2; if($tmpstr=~/(.+?);\s*([\S^=]+?=.+)/){ $val=$1; $tmpstr=$2 }else{ ($val)=$tmpstr=~/(.+);/; $tmpstr=""; } } } if(eof){ for $k (sort keys %hash){ print "$k\t$hash{$k}\n" } }'
+	Dbxref  31869
+	ID      59672
+	NEWNote 3
+	Name    59666
+	Note    59652
+	Parent  59672
+	UniProt 1
+	computational_description       59146
+	conf_class      34463
+	conf_rating     34148
+	curator_summary 59392
+	description     6
+	exception       2
+	full_name       17956
+	gbkey   54
+	gene    12710
+	gene_synonym    6
+	id2     54
+	index   4901
+	locus_type      29
+	parent2 25
+	part    1
+	partial 1
+	product 25
+	start_range     1
+	symbol  59360
+
+For this time, it was decided to extract attributes from level-2 features.
+
+	ubuntu@ubuntu20:~$ cat Araport11_GFF3_genes_transposons.fixed.gff | perl -ne 'if($.==1){ open(FILE,"<features"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $feature{$s[1]}=$s[0]; } close FILE; } chomp; @t=split(/\t/); if($feature{$t[2]}==2){ $t[8].=";" if $t[8]!~/;$/; ($id)=$t[8]=~/ID=(.+?);/; $tmpstr=$t[8]; while($tmpstr=~/^([^,;=]+?)=(.+)$/){ $key=$1; $tmpstr=$2; if($tmpstr=~/(.+?);\s*([\S^=]+?=.+)/){ $val=$1; $tmpstr=$2 }else{ ($val)=$tmpstr=~/(.+);/; } $hash{$id}{$key}=$val; } } if(eof STDIN){ print "#transcript\tNote\tcomputational_description\tcurator_summary\n"; for $id (sort keys %hash){ print "$id"; for $k ("Note","computational_description","curator_summary"){ if(exists $hash{$id}{$k}){ print "\t$hash{$id}{$k}" } else{ print "\t" } } print "\n" } }' > Araport11.description.txt
+
+The following process is the my current best practice to fix unprocessable text. Firstly, visually confirm the following code decodes those encoded text, as there might be some unprocessable spots.
+
+	ubuntu@ubuntu20:~$ cat Araport11.description.txt | perl -ne 'print if /\%/' | perl -MHTML::Entities -Xne 'while(/(\S+\s+)/g){ $x=$1; $x=~s/%([0-9A-Fa-f]{2})/chr(hex($1))/eg; print decode_entities($x) }' | less
+
+Some of them really cannot be processed by the above code. The following perl one-liner identified them (by `/[^[:ascii:]]/`) and some manual operations were involved. You might have to use a text editor that can edit in hex mode.
+
+	ubuntu@ubuntu20:~$ cp Araport11.description.txt Araport11.description.fix0.txt
+
+	ubuntu@ubuntu20:~$ cat Araport11.description.fix0.txt | perl -MHTML::Entities -Xne 'while(/(\S+\s+)/g){ $x=$1; $x=~s/%([0-9A-Fa-f]{2})/chr(hex($1))/eg; print decode_entities($x) }' | perl -ne 'print if /[^[:ascii:]]/' | less
+
+After manual corrections on `Araport11.description.fix0.txt`, the following perl one-liner was applied to get a final version.
+
+	ubuntu@ubuntu20:~$ cat Araport11.description.fix0.txt | perl -MHTML::Entities -Xne 'while(/(\S+\s+)/g){ $x=$1; $x=~s/%([0-9A-Fa-f]{2})/chr(hex($1))/eg; print decode_entities($x) }' > Araport11.description.fix1.txt
