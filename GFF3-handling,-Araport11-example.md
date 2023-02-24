@@ -186,7 +186,7 @@ Redid the interval consistency checking again with updated `Araport11.subFeature
 	non-expanding: AT2G07850 : (9732464,9733623) => (9732473,9733328)
 	non-expanding: AT2G08345 : (12639500,12640959) => (12640366,12640959)
 
-### Second-level feature assignment
+### Second-level feature extraction
 
 Since there are gene records that might be mRNA, rRNA, lncRNA... etc (at second level of the feature tree). It is desirable to classify gene categories following the GFF3 file. Firstly, second-level features were listed in `second.features`.
 
@@ -220,4 +220,45 @@ One direct way to do this is to look these records of second-level features and 
 	AT1G36730       uORF mRNA
 	AT1G48600       uORF mRNA
 
-Some further checking showed that a set of genes were assigned with mRNA children and uORF children, and no genes was assigned with only uORF children. Considering that assigning a gene as mRNA gene would be rather meaningful than uORF gene. uORF was removed from `second.features`. Also, transposable_element_gene records have mRNA children and we want them keep being classified as transposable_element_gene
+Some further checking showed that a set of genes were assigned with mRNA children and uORF children, and no genes was assigned with only uORF children. Considering that assigning a gene as mRNA gene would be rather meaningful than uORF gene. uORF was removed from `second.features`. Also, transposable_element_gene records have mRNA children and we want them keep being classified as transposable_element_gene.
+
+	ubuntu@ubuntu20:~$ cat Araport11_GFF3_genes_transposons.fixed.gff | perl -ne 'if($.==1){ open(FILE,"<second.features"); while($line=<FILE>){ chomp $line; $hash{$line}=1 } close FILE; } chomp; @t=split(/\t/); if(exists $hash{$t[2]}){ $t[8].=";"; $t[8]=~/Parent=(.+?);/ || $t[8]=~/Derives_from=(.+?);/; $feature{$1}{$t[2]}=1 } if($t[2] eq "transposable_element_gene"){ $t[8].=";"; $t[8]=~/ID=(.+?);/; $teHash{$1}=1 } if(eof){ for $k (sort keys %feature){ @features=keys %{$feature{$k}}; if(exists $teHash{$k}){ print "$k\ttransposable_element_gene\n" }else{ print "$k\t@features\n" } } }' > gene.features
+
+### Interval extraction
+
+Applied `misc.ModelCGFF` for interval coordinate extraction. Note that the `-GRE` triple for miRNA_primary_transcript is `-GRE gene miRNA_primary_transcript miRNA_primary_transcript`.
+
+	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.ModelCGFF -GFF3 Araport11_GFF3_genes_transposons.fixed.gff -GRE gene mRNA:tRNA:antisense_lncRNA:snoRNA:lnc_RNA:antisense_RNA:transcript_region:snRNA:ncRNA:rRNA five_prime_UTR:exon:CDS:three_prime_UTR:miRNA_primary_transcript -GRE gene miRNA_primary_transcript miRNA_primary_transcript -GRE pseudogene pseudogenic_transcript:pseudogenic_tRNA pseudogenic_exon -GRE transposable_element_gene mRNA exon -O Araport11 -IP true
+	ID attribute (-idAttr) not assigned, using default: ID
+	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
+	program: ModelCGFF
+	GFF3 filename (-GFF3): Araport11_GFF3_genes_transposons.fixed.gff
+	ID attribute (-idAttr): ID
+	parent attribute list (-parentAttr)): [Parent, Derives_from]
+	gene-rna-exon feature triples (-GRE): [[gene, mRNA:tRNA:antisense_lncRNA:snoRNA:lnc_RNA:antisense_RNA:transcript_region:snRNA:ncRNA:rRNA, five_prime_UTR:exon:CDS:three_prime_UTR:miRNA_primary_transcript], [gene, miRNA_primary_transcript, miRNA_primary_transcript], [pseudogene, pseudogenic_transcript:pseudogenic_tRNA, pseudogenic_exon], [transposable_element_gene, mRNA, exon]]
+	intron preserving merged model (-IP)): true
+	representative list (-rep): null
+	output prefix (-O): Araport11
+	
+	ubuntu@ubuntu20:~$ head Araport11.cgff
+	>AT1G01010      Chr1    3631    5899    +
+	3631    3913
+	3996    4276
+	4486    4605
+	4706    5095
+	5174    5326
+	5439    5899
+	>AT1G01020      Chr1    6788    9130    -
+	6788    7069
+	7157    7232
+	ubuntu@ubuntu20:~$ head Araport11.model
+	>AT1G01010.1    Chr1    3631    5899    +       AT1G01010
+	3631    3913
+	3996    4276
+	4486    4605
+	4706    5095
+	5174    5326
+	5439    5899
+	>AT1G01020.2    Chr1    6788    8737    -       AT1G01020
+	6788    7069
+	7157    7450
