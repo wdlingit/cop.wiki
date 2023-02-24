@@ -88,6 +88,10 @@ After some manual fix using a text editor. The GFF3 file seems OK and we got its
 Next, composed a file named `Araport11.subFeatures` that lists parent-child relationships to be checked for interval consistency.
 
 	ubuntu@ubuntu20:~$ cat Araport11.subFeatures
+	gene    mRNA:miRNA_primary_transcript:tRNA:antisense_lncRNA:snoRNA:lnc_RNA:antisense_RNA:transcript_region:snRNA:ncRNA:uORF:rRNA
+	pseudogene      pseudogenic_transcript:pseudogenic_tRNA
+	transposable_element_gene       mRNA
+	transposable_element    transposon_fragment
 	mRNA    CDS:exon:five_prime_UTR:three_prime_UTR
 	miRNA_primary_transcript        miRNA
 	tRNA    exon
@@ -104,9 +108,20 @@ Next, composed a file named `Araport11.subFeatures` that lists parent-child rela
 	pseudogenic_tRNA        pseudogenic_exon
 	transposable_element    transposon_fragment
 
+
 The following perl one-liner was used to iterate `Araport11.subFeatures` and to call `GFF3checker.pl` for checking interval consistency of every listed parent-child relationship.
 
-	ubuntu@ubuntu20:~$ cat Araport11.subFeatures | perl -ne 'chomp; @t=split; next if $t[0] eq $t[1]; $cmd="cat Araport11_GFF3_genes_transposons.current.gff | GFF3checker.pl -feature $t[0] -expanding $t[1] | head -3"; $msg=`$cmd`; chomp $msg; print "\nCMD: $cmd\n$msg\n" if length($msg)>0';
+	ubuntu@ubuntu20:~$ cat Araport11.subFeatures | perl -ne 'chomp; @t=split; next if $t[0] eq $t[1]; $cmd="cat Araport11_GFF3_genes_transposons.current.gff | GFF3checker.pl -feature $t[0] -expanding $t[1] | head -3"; $msg=`$cmd`; chomp $msg; print "\nCMD: $cmd\n$msg\n" if length($msg)>0'
+
+	CMD: cat Araport11_GFF3_genes_transposons.current.gff | GFF3checker.pl -feature gene -expanding mRNA:miRNA_primary_transcript:tRNA:antisense_lncRNA:snoRNA:lnc_RNA:antisense_RNA:transcript_region:snRNA:ncRNA:uORF:rRNA | head -3
+	non-expanding: AT2G07845 : (9664200,9666686) => (9665550,9666686)
+	non-expanding: AT2G07850 : (9732464,9733623) => (9732473,9733328)
+	non-expanding: AT2G08345 : (12639500,12640959) => (12640366,12640959)
+
+	CMD: cat Araport11_GFF3_genes_transposons.current.gff | GFF3checker.pl -feature pseudogene -expanding pseudogenic_transcript:pseudogenic_tRNA | head -3
+	non-expanding: ATMG00095 : (20041,20134) => (,)
+	non-expanding: ATMG00215 : (184459,184760) => (,)
+	non-expanding: ATMG00685 : (346567,346660) => (,)
 
 	CMD: cat Araport11_GFF3_genes_transposons.current.gff | GFF3checker.pl -feature miRNA_primary_transcript -expanding miRNA | head -3
 	non-expanding: AT1G01046.1 : (28500,28706) => (28635,28655)
@@ -117,24 +132,37 @@ The following perl one-liner was used to iterate `Araport11.subFeatures` and to 
 	non-expanding: ATMG00030.1 : (149673,149743) => (,)
 	non-expanding: ATMG00460.1_tRNA : (250307,250380) => (,)
 
-The output says that we got interval inconsistency for miRNA_primary_transcript-miRNA and tRNA-exon. By some checking, it was found that miRNA_primary_transcript records were rather like miRNA precursors and miRNA records for matured miRNA. For example, the two interval of "AT1G01046.1 : (28500,28706) => (28635,28655)" is just like the following picture.
+The first section of the report indicated some interval inconsistency between geen records and its children. These were left untouched as they seem minor. The second and the fourth sections of the report means some pseudogene/tRNA records have no corresponding child records. These were temporarily fixed by adding corresponding fake records as they are all short enough. The third section of the report says that we got interval inconsistency for miRNA_primary_transcript-miRNA. By some checking, it was found that miRNA_primary_transcript records were rather like miRNA precursors and miRNA records for matured miRNA. For example, the two interval of "AT1G01046.1 : (28500,28706) => (28635,28655)" is just like the following picture. This means that we better pick correct regions for read counting if we are doing NGS data analysis.
 
 ![Araport11_AT1G01046](https://github.com/wdlingit/cop/blob/main/pic/Araport11_AT1G01046.png)
 
-For the inconsistency of tRNA-exon, it was found that the two tRNA records got no corresponding exon children. Some manual corrections were applied.
+Accordingly, some manual corrections were applied.
 
-	ubuntu@ubuntu20:~$ diff Araport11_GFF3_genes_transposons.current.gff Araport11_GFF3_genes_transposons.fixed.gff
+	ubuntu@ubuntu20:~$ diff Araport11_GFF3_genes_transposons.current.gff  Araport11_GFF3_genes_transposons.fixed.gff
 	927188a927189
 	> ChrM  Araport11       exon    149673  149743  .       +       .       Parent=ATMG00030.1
-	927261c927262,927263
+	927201a927203,927204
+	> ChrM  Araport11       pseudogenic_transcript  20041   20134   .       +       .       ID=ATMG00095.1;Parent=ATMG00095
+	> ChrM  Araport11       pseudogenic_exon        20041   20134   .       +       .       Parent=ATMG00095.1
+	927226a927230,927231
+	> ChrM  Araport11       pseudogenic_transcript  184459  184760  .       -       .       ID=ATMG00215.1;Parent=ATMG00215
+	> ChrM  Araport11       pseudogenic_exon        184459  184760  .       -       .       Parent=ATMG00215.1
+	927261c927266,927267
 	< ChrM  Araport11       tRNA    250307  250380  .       +       .       ID=ATMG00460.1_tRNA;Parent=ATMG00460;Name=ATMG00460.1;id2=id-tRNAI(CAT);parent2=gene-tRNAI(CAT);NEWNote=None;exception=RNA editing;gbkey=tRNA;gene=tRNAI(CAT);product=tRNA-Ile;symbol=TRNI;computational_description=pre-tRNA tRNA-Ile (anticodon: CAT)(source:Araport11, TAIR10);curator_summary=tRNA-Ile
 	---
 	> ChrM  Araport11       tRNA    250307  250380  .       +       .       ID=ATMG00460.1;Parent=ATMG00460;Name=ATMG00460.1;id2=id-tRNAI(CAT);parent2=gene-tRNAI(CAT);NEWNote=None;exception=RNA editing;gbkey=tRNA;gene=tRNAI(CAT);product=tRNA-Ile;symbol=TRNI;computational_description=pre-tRNA tRNA-Ile (anticodon: CAT)(source:Araport11, TAIR10);curator_summary=tRNA-Ile
 	> ChrM  Araport11       exon    250307  250380  .       +       .       Parent=ATMG00460.1
+	927302a927309,927310
+	> ChrM  Araport11       pseudogenic_transcript  346567  346660  .       +       .       ID=ATMG00685.1;Parent=ATMG00685
+	> ChrM  Araport11       pseudogenic_exon        346567  346660  .       +       .       Parent=ATMG00685.1
 
-Redid the interval consistency checking again with updated `Araport11.subFeatures` and got no error report.
+Redid the interval consistency checking again with updated `Araport11.subFeatures` and got only report for gene records.
 
 	ubuntu@ubuntu20:~$ cat Araport11.subFeatures
+	gene    mRNA:miRNA_primary_transcript:tRNA:antisense_lncRNA:snoRNA:lnc_RNA:antisense_RNA:transcript_region:snRNA:ncRNA:uORF:rRNA
+	pseudogene      pseudogenic_transcript:pseudogenic_tRNA
+	transposable_element_gene       mRNA
+	transposable_element    transposon_fragment
 	mRNA    CDS:exon:five_prime_UTR:three_prime_UTR
 	miRNA_primary_transcript        miRNA_primary_transcript
 	tRNA    exon
@@ -151,7 +179,12 @@ Redid the interval consistency checking again with updated `Araport11.subFeature
 	pseudogenic_tRNA        pseudogenic_exon
 	transposable_element    transposon_fragment
 
-	ubuntu@ubuntu20:~$ cat Araport11.subFeatures | perl -ne 'chomp; @t=split; next if $t[0] eq $t[1]; $cmd="cat Araport11_GFF3_genes_transposons.fixed.gff | GFF3checker.pl -feature $t[0] -expanding $t[1] | head -3"; $msg=`$cmd`; chomp $msg; print "\nCMD: $cmd\n$msg\n" if length($msg)>0';
+	ubuntu@ubuntu20:~$ cat Araport11.subFeatures | perl -ne 'chomp; @t=split; next if $t[0] eq $t[1]; $cmd="cat Araport11_GFF3_genes_transposons.fixed.gff | GFF3checker.pl -feature $t[0] -expanding $t[1] | head -3"; $msg=`$cmd`; chomp $msg; print "\nCMD: $cmd\n$msg\n" if length($msg)>0'
+
+	CMD: cat Araport11_GFF3_genes_transposons.fixed.gff | GFF3checker.pl -feature gene -expanding mRNA:miRNA_primary_transcript:tRNA:antisense_lncRNA:snoRNA:lnc_RNA:antisense_RNA:transcript_region:snRNA:ncRNA:uORF:rRNA | head -3
+	non-expanding: AT2G07845 : (9664200,9666686) => (9665550,9666686)
+	non-expanding: AT2G07850 : (9732464,9733623) => (9732473,9733328)
+	non-expanding: AT2G08345 : (12639500,12640959) => (12640366,12640959)
 
 ### Second-level feature assignment
 
@@ -175,7 +208,7 @@ Since there are gene records that might be mRNA, rRNA, lncRNA... etc (at second 
 
 One direct way to do this is to look these records of second-level features and assign these features to parents. However, it was found that some genes were associated with two kinds of second-level features.
 
-	ubuntu@ubuntu20:~$ cat Araport11_GFF3_genes_transposons.current.gff | perl -ne 'if($.==1){ open(FILE,"<second.features"); while($line=<FILE>){ chomp $line; $hash{$line}=1 } close FILE } chomp; @t=split(/\t/); if(exists $hash{$t[2]}){ $t[8].=";"; $t[8]=~/Parent=(.+?);/ || $t[8]=~/Derives_from=(.+?);/; $feature{$1}{$t[2]}=1 } if(eof){ for $k (sort keys %feature){ @features=keys %{$feature{$k}}; print "$k\t@features\n" if @features>1 } }' | head
+	ubuntu@ubuntu20:~$ cat Araport11_GFF3_genes_transposons.fixed.gff | perl -ne 'if($.==1){ open(FILE,"<second.features"); while($line=<FILE>){ chomp $line; $hash{$line}=1 } close FILE } chomp; @t=split(/\t/); if(exists $hash{$t[2]}){ $t[8].=";"; $t[8]=~/Parent=(.+?);/ || $t[8]=~/Derives_from=(.+?);/; $feature{$1}{$t[2]}=1 } if(eof){ for $k (sort keys %feature){ @features=keys %{$feature{$k}}; print "$k\t@features\n" if @features>1 } }' | head
 	AT1G06150       uORF mRNA
 	AT1G16860       mRNA uORF
 	AT1G19850       mRNA uORF
@@ -187,4 +220,4 @@ One direct way to do this is to look these records of second-level features and 
 	AT1G36730       uORF mRNA
 	AT1G48600       uORF mRNA
 
-Some further checking showed that a set of genes were assigned with mRNA children and uORF children, and no genes was assigned with only uORF children. Considering that assigning a gene as mRNA gene would be rather meaningful than uORF gene (seems meaning untranslated). uORF was removed from `second.features`.
+Some further checking showed that a set of genes were assigned with mRNA children and uORF children, and no genes was assigned with only uORF children. Considering that assigning a gene as mRNA gene would be rather meaningful than uORF gene. uORF was removed from `second.features`. Also, transposable_element_gene records have mRNA children and we want them keep being classified as transposable_element_gene
