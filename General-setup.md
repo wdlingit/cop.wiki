@@ -56,17 +56,17 @@ Set PATH environment into `~/.profile`
 
 In case you like to compile rackJ from the source, you need to download the source from its current repository, edit `build.in.xml` (copied from `build.in.xml.EXAMPLE`), and build it using `ant`.
 
-	ubuntu@ubuntu:~/Tools$ svn checkout https://svn.code.sf.net/p/rackj/code/tags/trunk rackJ
+	ubuntu@ubuntu20:~/Tools$ svn checkout https://svn.code.sf.net/p/rackj/code/tags/trunk rackJ
 
-	ubuntu@ubuntu:~/Tools/rackJ$ cat build.in.xml
+	ubuntu@ubuntu20:~/Tools/rackJ$ cat build.in.xml
 	<?xml version="1.0" encoding="UTF-8"?>
 	<project basedir="." name="setting">
 			<!--MUST modify the following lines-->
 			<property name="picardJAR" value="/home/ubuntu/Tools/sam-1.89.jar"/>
 	</project>
 
-	ubuntu@ubuntu:~/Tools/rackJ$ ant
-	ubuntu@ubuntu:~/Tools/rackJ$ ant chmod
+	ubuntu@ubuntu20:~/Tools/rackJ$ ant
+	ubuntu@ubuntu20:~/Tools/rackJ$ ant chmod
 
 It would be better to include the path to rackj scripts into `PATH` environment variable.
 
