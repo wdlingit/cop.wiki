@@ -134,7 +134,7 @@ The following perl one-liner was used to iterate `Araport11.subFeatures` and to 
 
 The first section of the report indicated some interval inconsistency between geen records and its children. These were left untouched as they seem minor. The second and the fourth sections of the report means some pseudogene/tRNA records have no corresponding child records. These were temporarily fixed by adding corresponding fake records as they are all short enough. The third section of the report says that we got interval inconsistency for miRNA_primary_transcript-miRNA. By some checking, it was found that miRNA_primary_transcript records were rather like miRNA precursors and miRNA records for matured miRNA. For example, the two interval of "AT1G01046.1 : (28500,28706) => (28635,28655)" is just like the following picture. This means that we better pick correct regions for read counting if we are doing NGS data analysis.
 
-![Araport11_AT1G01046](https://github.com/wdlingit/cop/blob/main/pic/Araport11_AT1G01046.png)
+![Araport11_AT1G01046](https://user-images.githubusercontent.com/90846876/224631145-6c2e8501-43f1-41c8-940a-94a3677eed32.png)
 
 Accordingly, some manual corrections were applied.
 
