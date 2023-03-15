@@ -200,16 +200,17 @@ The following commands were used to extract a list of Araport11-exclusive coding
 
 ### Merge Araport11 and AtRTD2 GFF3 files
 
-	(rna-gene relations, Araport11-AtRTD2 merged)
+The two files `Araport11.model` and `AtRTD2.model` are containing intervals (of exon-level objects) of transcript-level objects. The perl one-liner was applied to extract their gene-level parents so that we used `model2GFF3.pl` to merge and translate the two `.model` files into a GFF3 file that contains definitions from Araport11 and AtRTD2.
+
 	ubuntu@ubuntu:~$ ls *.model
 	Araport11.model  AtRTD2.model
 
 	ubuntu@ubuntu:~$ cat *.model  | perl -ne 'chomp; if(/^>(\S+)/){ @t=split; print "$1\t$t[5]\n" }' | perl -ne '$hash{$_}=1; if(eof){ for $k (sort keys %hash){ print $k} }' > rnaGene.merged
 
-	(fake GFF3 for Araport11 + AtRTD2)
 	ubuntu@ubuntu:~$ cat Araport11.model AtRTD2.model | model2GFF3.pl /dev/stdin rnaGene.merged > Araport11-AtRTD2.fake.gff3
 
-	(check)
+Some simple parse fo checking. Note that the `.features` file contains just a simple hierarchy of `gene`-`transcript`-`exon`. This is because it was translated from the two `.model` files that contains only interval information.
+
 	ubuntu@ubuntu:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.GffTree -I Araport11-AtRTD2.fake.gff3
 	ID attribute (-idAttr) not assigned, using default: ID
 	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
@@ -224,9 +225,8 @@ The following commands were used to extract a list of Araport11-exclusive coding
 		transcript*
 		  exon
 
-	=================== GFF3 features restored
+It could be desirable to restore features to the merged GFF3 at some certain level. The following perl one-liner was applied to restore features to transcript-level objects. Note that the feature structure is not exactly the same as the on of Araport11 GFF3.
 
-	(restore features, mimic TAIR10)
 	ubuntu@ubuntu:~$ cat Araport11-AtRTD2.fake.gff3 | perl -ne 'if($.==1){ open(FILE,"<Araport11.gene.features"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $hash{$s[0]}=$s[1] } close FILE } chomp; @t=split(/\t/); $t[8].=";" if not $t[8]=~/;$/; $t[8]=~/Parent=(.+?);/; if(exists $hash{$1}){ $t[2]=$hash{$1} } print join("\t",@t)."\n"' > Araport11-AtRTD2.restored.gff3
 
 	ubuntu@ubuntu:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.GffTree -I Araport11-AtRTD2.restored.gff3
