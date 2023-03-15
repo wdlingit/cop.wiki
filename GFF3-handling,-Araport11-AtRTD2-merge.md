@@ -1,6 +1,6 @@
 This document describes my process of dealing with Araport11 and AtRTD2 annotation files. All based on 2016 versions. Refer the [environment setting](General-setup) if needed.
 
-### Parse AtRTD2
+### Parse AtRTD2 GTF file
 
 Download the AtRTD2 GTF file and some short examination on types, attributes, and chromosomes.
 
@@ -32,7 +32,7 @@ Download the AtRTD2 GTF file and some short examination on types, attributes, an
 	ChrC    157
 	ChrM    161
 
-The following perl one-liner transfers the GTF file into a GFF3 file simply by translating the exon records and adding gene/transcript records.
+The following perl one-liner was used to transfer the GTF file into a GFF3 file simply by translating the exon records and adding gene/transcript records.
 
 	ubuntu@ubuntu:~$ cat AtRTDv2_QUASI_19April2016.gtf | perl -ne 'chomp; @t=split(/\t/); next if $t[2] ne "exon"; ($geneID)=$t[8]=~/gene_id "(.+?)"/; ($transID)=$t[8]=~/transcript_id "(.+?)"/; push @{$additive{$geneID}},$t[3],$t[4]; push @{$additive{$transID}},$t[3],$t[4]; $parent{$transID}=$geneID; @{$info{$geneID}}=($t[0],$t[6],"gene"); @{$info{$transID}}=($t[0],$t[6],"transcript"); print join("\t",@t[0..7])."\tParent=$transID\n"; if(eof){ for $k (sort keys %additive){ @p=sort {$a<=>$b} @{$additive{$k}}; print "$info{$k}[0]\tunknown\t$info{$k}[2]\t$p[0]\t$p[-1]\t.\t$info{$k}[1]\t.\t"; print "ID=$k"; print ";Parent=$parent{$k}" if exists $parent{$k}; print "\n" } }' > AtRTDv2_QUASI_19April2016.gff3
 
@@ -52,7 +52,7 @@ Some minor check on the GFF3 file.
 		transcript*
 		  exon
 
-Extracting interval information of gene-level objects and transcript-level objects.
+Extracting intervals of gene-level objects and transcript-level objects.
 
 	ubuntu@ubuntu:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.ModelCGFF -GFF3 AtRTDv2_QUASI_19April2016.gff3 -GRE gene transcript exon -O AtRTD2 -IP true
 	ID attribute (-idAttr) not assigned, using default: ID
@@ -66,9 +66,10 @@ Extracting interval information of gene-level objects and transcript-level objec
 	representative list (-rep): null
 	output prefix (-O): AtRTD2
 
-	=================== Araport11
+### Parse Araport11 GFF3 file
 
-	(GFF3 check)
+The following command parses the structure of the Araport11 GFF3 file and save it in the `.features` file. It can be found that records were assigned with different features.
+
 	ubuntu@ubuntu:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.GffTree -I Araport11_GFF3_genes_transposons.201606.gff
 	ID attribute (-idAttr) not assigned, using default: ID
 	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
@@ -118,7 +119,8 @@ Extracting interval information of gene-level objects and transcript-level objec
 		mRNA*
 		  exon*
 
-	(CGFF / model)
+Applied the same command as (previously described)[GFF3-handling,-Araport11-example#second-level-feature-extraction].
+
 	ubuntu@ubuntu:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.ModelCGFF -GFF3 Araport11_GFF3_genes_transposons.201606.gff -O Araport11 -IP true -GRE gene mRNA:tRNA:antisense_lncRNA:snoRNA:lnc_RNA:antisense_RNA:transcript_region:snRNA:ncRNA:rRNA five_prime_UTR:exon:CDS:three_prime_UTR -GRE gene miRNA_primary_transcript miRNA_primary_transcript -GRE pseudogene pseudogenic_transcript:pseudogenic_tRNA pseudogenic_exon -GRE transposable_element_gene mRNA exon
 	ID attribute (-idAttr) not assigned, using default: ID
 	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
