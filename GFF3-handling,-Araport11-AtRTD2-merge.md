@@ -2,19 +2,13 @@ This document describes my process of dealing with Araport11 and AtRTD2 annotati
 
 ### Parse AtRTD2
 
+Download the AtRTD2 GTF file and some short examination on types, attributes, and chromosomes.
 
-	=================== AtRTD2
-
-	(download)
 	ubuntu@ubuntu:~$ wget https://ics.hutton.ac.uk/atRTD/RTD2/AtRTDv2_QUASI_19April2016.gtf
 
-	ubuntu@ubuntu:~$ wget https://ics.hutton.ac.uk/atRTD/RTD2/AtRTD2_19April2016.gtf
-
-	(type)
 	ubuntu@ubuntu:~$ cat AtRTDv2_QUASI_19April2016.gtf | perl -ne '@t=split(/\t/); $hash{$t[2]}++; if(eof){ for $k (sort keys %hash){ print "$k\t$hash{$k}\n" } }'
 	exon    567987
 
-	(features)
 	ubuntu@ubuntu:~$ cat AtRTDv2_QUASI_19April2016.gtf | perl -ne 'chomp; @t=split(/\t/,$_); @s=$t[8]=~/(\S+)/g; for $x (@s){ $hash{$x}=1 if not $x=~/"/ } if(eof){ for $k (sort keys %hash){ print "$k\n" } }'
 	Note
 	gene_id
@@ -29,7 +23,6 @@ This document describes my process of dealing with Araport11 and AtRTD2 annotati
 	ubuntu@ubuntu:~$ grep transcript_id AtRTDv2_QUASI_19April2016.gtf | wc -l
 	567987
 
-	(chromosome)
 	ubuntu@ubuntu:~$ cat AtRTDv2_QUASI_19April2016.gtf | perl -ne '@t=split(/\t/); $hash{$t[0]}++; if(eof){ for $k (sort keys %hash){ print "$k\t$hash{$k}\n" } }'
 	Chr1    150952
 	Chr2    87993
@@ -39,10 +32,12 @@ This document describes my process of dealing with Araport11 and AtRTD2 annotati
 	ChrC    157
 	ChrM    161
 
-	(GTF to GFF3)
+The following perl one-liner transfers the GTF file into a GFF3 file simply by translating the exon records and adding gene/transcript records.
+
 	ubuntu@ubuntu:~$ cat AtRTDv2_QUASI_19April2016.gtf | perl -ne 'chomp; @t=split(/\t/); next if $t[2] ne "exon"; ($geneID)=$t[8]=~/gene_id "(.+?)"/; ($transID)=$t[8]=~/transcript_id "(.+?)"/; push @{$additive{$geneID}},$t[3],$t[4]; push @{$additive{$transID}},$t[3],$t[4]; $parent{$transID}=$geneID; @{$info{$geneID}}=($t[0],$t[6],"gene"); @{$info{$transID}}=($t[0],$t[6],"transcript"); print join("\t",@t[0..7])."\tParent=$transID\n"; if(eof){ for $k (sort keys %additive){ @p=sort {$a<=>$b} @{$additive{$k}}; print "$info{$k}[0]\tunknown\t$info{$k}[2]\t$p[0]\t$p[-1]\t.\t$info{$k}[1]\t.\t"; print "ID=$k"; print ";Parent=$parent{$k}" if exists $parent{$k}; print "\n" } }' > AtRTDv2_QUASI_19April2016.gff3
 
-	(GFF3 check)
+Some minor check on the GFF3 file.
+
 	ubuntu@ubuntu:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.GffTree -I AtRTDv2_QUASI_19April2016.gff3
 	ID attribute (-idAttr) not assigned, using default: ID
 	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
@@ -57,7 +52,8 @@ This document describes my process of dealing with Araport11 and AtRTD2 annotati
 		transcript*
 		  exon
 
-	(CGFF / model)
+Extracting interval information of gene-level objects and transcript-level objects.
+
 	ubuntu@ubuntu:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.ModelCGFF -GFF3 AtRTDv2_QUASI_19April2016.gff3 -GRE gene transcript exon -O AtRTD2 -IP true
 	ID attribute (-idAttr) not assigned, using default: ID
 	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
