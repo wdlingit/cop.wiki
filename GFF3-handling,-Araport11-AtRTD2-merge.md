@@ -119,7 +119,7 @@ The following command parses the structure of the Araport11 GFF3 file and save i
 		mRNA*
 		  exon*
 
-Applied the same command as (previously described)[GFF3-handling,-Araport11-example#second-level-feature-extraction].
+Applied the same command as (previously described)[GFF3-handling,-Araport11-example].
 
 	ubuntu@ubuntu:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.ModelCGFF -GFF3 Araport11_GFF3_genes_transposons.201606.gff -O Araport11 -IP true -GRE gene mRNA:tRNA:antisense_lncRNA:snoRNA:lnc_RNA:antisense_RNA:transcript_region:snRNA:ncRNA:rRNA five_prime_UTR:exon:CDS:three_prime_UTR -GRE gene miRNA_primary_transcript miRNA_primary_transcript -GRE pseudogene pseudogenic_transcript:pseudogenic_tRNA pseudogenic_exon -GRE transposable_element_gene mRNA exon
 	ID attribute (-idAttr) not assigned, using default: ID
