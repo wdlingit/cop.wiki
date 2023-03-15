@@ -225,7 +225,7 @@ Some simple parse fo checking. Note that the `.features` file contains just a si
 		transcript*
 		  exon
 
-It could be desirable to restore features to the merged GFF3 at some certain level. The following perl one-liner was applied to restore features to transcript-level objects. Note that the feature structure is not exactly the same as the on of Araport11 GFF3.
+It could be desirable to restore features to the merged GFF3 at some certain level. The following perl one-liner was applied to restore features to transcript-level objects. Note that the feature structure is not exactly the same as the one of Araport11 GFF3.
 
 	ubuntu@ubuntu:~$ cat Araport11-AtRTD2.fake.gff3 | perl -ne 'if($.==1){ open(FILE,"<Araport11.gene.features"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $hash{$s[0]}=$s[1] } close FILE } chomp; @t=split(/\t/); $t[8].=";" if not $t[8]=~/;$/; $t[8]=~/Parent=(.+?);/; if(exists $hash{$1}){ $t[2]=$hash{$1} } print join("\t",@t)."\n"' > Araport11-AtRTD2.restored.gff3
 
