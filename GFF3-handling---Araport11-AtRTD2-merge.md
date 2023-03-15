@@ -32,11 +32,11 @@ Download the AtRTD2 GTF file and some short examination on types, attributes, an
 	ChrC    157
 	ChrM    161
 
-The following perl one-liner was used to transfer the GTF file into a GFF3 file simply by translating the exon records and adding gene/transcript records.
+It was found that every line in this GTF file is an `exon` record, and every line contais `gene_id` and `transcript_id` attributes. The following perl one-liner was used to transfer the GTF file into a GFF3 file `AtRTDv2_QUASI_19April2016.gff3` simply by translating the exon records and adding gene/transcript records.
 
 	ubuntu@ubuntu:~$ cat AtRTDv2_QUASI_19April2016.gtf | perl -ne 'chomp; @t=split(/\t/); next if $t[2] ne "exon"; ($geneID)=$t[8]=~/gene_id "(.+?)"/; ($transID)=$t[8]=~/transcript_id "(.+?)"/; push @{$additive{$geneID}},$t[3],$t[4]; push @{$additive{$transID}},$t[3],$t[4]; $parent{$transID}=$geneID; @{$info{$geneID}}=($t[0],$t[6],"gene"); @{$info{$transID}}=($t[0],$t[6],"transcript"); print join("\t",@t[0..7])."\tParent=$transID\n"; if(eof){ for $k (sort keys %additive){ @p=sort {$a<=>$b} @{$additive{$k}}; print "$info{$k}[0]\tunknown\t$info{$k}[2]\t$p[0]\t$p[-1]\t.\t$info{$k}[1]\t.\t"; print "ID=$k"; print ";Parent=$parent{$k}" if exists $parent{$k}; print "\n" } }' > AtRTDv2_QUASI_19April2016.gff3
 
-Some minor check on the GFF3 file.
+Some minor check on the GFF3 file. Note that the `.features` file contains just a simple hierarchy of `gene`-`transcript`-`exon`.
 
 	ubuntu@ubuntu:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.GffTree -I AtRTDv2_QUASI_19April2016.gff3
 	ID attribute (-idAttr) not assigned, using default: ID
@@ -52,7 +52,7 @@ Some minor check on the GFF3 file.
 		transcript*
 		  exon
 
-Extracting intervals of gene-level objects and transcript-level objects.
+Extracting intervals of gene-level objects and transcript-level objects. They were saved in files `AtRTD2.cgff` and `AtRTD2.model`, respectively.
 
 	ubuntu@ubuntu:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.ModelCGFF -GFF3 AtRTDv2_QUASI_19April2016.gff3 -GRE gene transcript exon -O AtRTD2 -IP true
 	ID attribute (-idAttr) not assigned, using default: ID
@@ -119,7 +119,7 @@ The following command parses the structure of the Araport11 GFF3 file and save i
 		mRNA*
 		  exon*
 
-Applied the same command as [previously described](GFF3-handling,-Araport11-example#second-level-feature-extraction).
+Applied the same command as [previously described](GFF3-handling,-Araport11-example#interval-extraction) for extracting intervals of gene-level objects and transcript-level objects.
 
 	ubuntu@ubuntu:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.ModelCGFF -GFF3 Araport11_GFF3_genes_transposons.201606.gff -O Araport11 -IP true -GRE gene mRNA:tRNA:antisense_lncRNA:snoRNA:lnc_RNA:antisense_RNA:transcript_region:snRNA:ncRNA:rRNA five_prime_UTR:exon:CDS:three_prime_UTR -GRE gene miRNA_primary_transcript miRNA_primary_transcript -GRE pseudogene pseudogenic_transcript:pseudogenic_tRNA pseudogenic_exon -GRE transposable_element_gene mRNA exon
 	ID attribute (-idAttr) not assigned, using default: ID
@@ -133,21 +133,24 @@ Applied the same command as [previously described](GFF3-handling,-Araport11-exam
 	representative list (-rep): null
 	output prefix (-O): Araport11
 
-	=================== Araport11 vs AtRTD2
+### Comparing Araport11 vs AtRTD2
 
-	(numbers of gene IDs)
+Numbers of gene-level objects.
+
 	ubuntu@ubuntu:~$ grep ">" AtRTD2.cgff | wc -l
 	34212
 	ubuntu@ubuntu:~$ grep ">" Araport11.cgff | wc -l
 	38194
 
-	(number of transcripts)
+Numbers of transcript-level objects.
+
 	ubuntu@ubuntu:~$ grep ">" AtRTD2.model | wc -l
 	82190
 	ubuntu@ubuntu:~$ grep ">" Araport11.model | wc -l
 	59777
 
-	(features)
+Applied the same command as [previously described](GFF3-handling,-Araport11-example#second-level-feature-extraction) for extracting feature definitions of gene-level objects of Araport11.
+
 	ubuntu@ubuntu:~$ cat second.features
 	mRNA
 	miRNA_primary_transcript
@@ -165,9 +168,10 @@ Applied the same command as [previously described](GFF3-handling,-Araport11-exam
 
 	ubuntu@ubuntu:~$ cat Araport11_GFF3_genes_transposons.201606.gff | perl -ne 'if($.==1){ open(FILE,"<second.features"); while($line=<FILE>){ chomp $line; $hash{$line}=1 } close FILE; } chomp; @t=split(/\t/); if(exists $hash{$t[2]}){ $t[8].=";"; $t[8]=~/Parent=(.+?);/ || $t[8]=~/Derives_from=(.+?);/; $feature{$1}{$t[2]}=1 } if($t[2] eq "transposable_element_gene"){ $t[8].=";"; $t[8]=~/ID=(.+?);/; $teHash{$1}=1 } if(eof){ for $k (sort keys %feature){ @features=keys %{$feature{$k}}; if(exists $teHash{$k}){ print "$k\ttransposable_element_gene\n" }else{ print "$k\t@features\n" } } }' > Araport11.gene.features
 
+By attaching feature definitions from Araport11 to genes in AtRTD2 GFF3, `diff` command and a perl one-liner was applied to see what kinds of genes are exclusively in Araport11 but not AtRTD2.
+
 	ubuntu@ubuntu:~$ cat AtRTDv2_QUASI_19April2016.gff3 | perl -ne 'if($.==1){ open(FILE,"<Araport11.gene.features"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $type{$s[0]}=$s[1]; } close FILE } chomp; @t=split(/\t/); if($t[2] eq "gene"){ $t[8].=";"; ($id)=$t[8]=~/ID=(.+?);/; print "$id\t$type{$id}\n" }' | sort > AtRTD2.gene.features
 
-	(diff)
 	ubuntu@ubuntu:~$ diff Araport11.gene.features AtRTD2.gene.features | perl -ne 'chomp; @t=split; if($t[0] eq "<"){ $hash{$t[2]}++ } if(eof){ for $k (sort keys %hash){ print "$k\t$hash{$k}\n" } }'
 	antisense_RNA   75
 	antisense_lncRNA        820
@@ -183,6 +187,8 @@ Applied the same command as [previously described](GFF3-handling,-Araport11-exam
 	transcript_region       508
 	transposable_element_gene       19
 
+The following commands were used to extract a list of Araport11-exclusive coding genes and a list of AtRTD2-exclusive genes.
+
 	ubuntu@ubuntu:~$ diff Araport11.gene.features AtRTD2.gene.features | perl -ne 'chomp; @t=split; print "$_\n" if ($t[0] eq "<") && ($t[2] eq "mRNA")' > Araport11Only.codingGenes.txt
 
 	ubuntu@ubuntu:~$ diff Araport11.gene.features AtRTD2.gene.features | perl -ne 'chomp; @t=split; print "$_\n" if ($t[0] eq ">") && ($t[2] eq "")' > AtRTD2Only.genes.txt
@@ -192,7 +198,7 @@ Applied the same command as [previously described](GFF3-handling,-Araport11-exam
 	 499 AtRTD2Only.genes.txt
 	 588 total
 
-	=================== Araport11 + AtRTD2
+### Merge Araport11 and AtRTD2 GFF3 files
 
 	(rna-gene relations, Araport11-AtRTD2 merged)
 	ubuntu@ubuntu:~$ ls *.model
