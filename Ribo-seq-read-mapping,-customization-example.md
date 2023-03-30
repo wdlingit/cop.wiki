@@ -1,4 +1,4 @@
-This document describes a number of bioinformatics customization steps of a STAR protocol, specifically for non-model organisms with non-enriched genome annotation, by taking Arabidopsis thaliana as an example. Refer the [environment setting](General-setup) if needed.
+This document describes a number of customization bioinformatics steps of a STAR protocol, specifically for non-model organisms with non-enriched genome annotation, by taking Arabidopsis thaliana as an example. Refer the [environment setting](General-setup) if needed.
 
 Assuming that a fastq.gz file of adapter removed reads of one single arabidopsis Ribo-seq sample to be processed. The aim is to remove tRNA, rRNA, snoRNA, snRNA, and miRNA reads first, and to take all other reads for counting.
 
