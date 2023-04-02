@@ -1,5 +1,7 @@
 Methods and wrap scripts described here are specifically for Arabidopsis theliana, which has relatively enriched genome annotation. To deal with non-model organisms that might have a certain portion of splicing junctions unreveal in its genome annotation file, please refer [here](https://github.com/wdlingit/cop/wiki/Ribo-seq-read-mapping,-customization-example) for a possible approach.
 
+Please raise an issue if there is any questions.
+
 ### Files
 
 1. wrap scripts, java programs, and prebuild bowtie2 index files for Arabidopsis theliana (TAIR10 genome + 2016ver Araport11 annotation): [riboFMC.tar.gz](https://maccu.project.sinica.edu.tw/20230330/riboFMC.tar.gz)
