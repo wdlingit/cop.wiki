@@ -1,313 +1,183 @@
 Methods and wrap scripts described here are specifically for Arabidopsis theliana, which has relatively enriched genome annotation. To deal with non-model organisms that might have a certain portion of splicing junctions unreveal in its genome annotation file, please refer [here](https://github.com/wdlingit/cop/wiki/Ribo-seq-read-mapping,-customization-example) for a possible approach.
 
-### Removing reads from tRNA, rRNA, snoRNA, snRNA, and miRNA
-
-Java program `misc.GffTree` was adopted for parsing _feature tree_ of the given [GFF3](https://asia.ensembl.org/info/website/upload/gff3.html) file. This usually helps me to decide how to extract sequences of specific genomic features.
-
-	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.GffTree -I Araport11_GFF3_genes_transposons.201606.gff
-	ID attribute (-idAttr) not assigned, using default: ID
-	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
-	program: GffTree
-	input GFF file (-I): Araport11_GFF3_genes_transposons.201606.gff
-	ID attribute (-idAttr): ID
-	parent attribute list (-parentAttr): [Parent, Derives_from]
-
-Parsing `Araport11_GFF3_genes_transposons.201606.gff` (from the TAIR database) gives a text file named `Araport11_GFF3_genes_transposons.201606.gff.features`. This file tells parent-child relationships between genomic features, with asterisked features been assigned `ID` in the GFF3 file. For example, there are `exon` region(s) for `lnc_RNA`. So by concatenating `exon` region(s) of one `lnc_RNA`, we _may_ have exact sequence regions of the `lnc_RNA` object.
-
-    ubuntu@ubuntu20:~/DB$ cat Araport11_GFF3_genes_transposons.201606.gff.features
-    GffRoot
-      gene*
-        mRNA*
-          five_prime_UTR*
-          exon*
-          CDS*
-          three_prime_UTR*
-          protein*
-        lnc_RNA*
-          exon*
-        antisense_lncRNA*
-          exon*
-        miRNA_primary_transcript*
-          miRNA*
-        transcript_region*
-          exon*
-        tRNA*
-          exon*
-        antisense_RNA*
-          exon*
-        snoRNA*
-          exon*
-        ncRNA*
-          exon*
-        snRNA*
-          exon*
-        uORF*
-        rRNA*
-          exon*
-      transposable_element*
-        transposon_fragment*
-      pseudogene*
-        pseudogenic_transcript*
-          pseudogenic_exon*
-        pseudogenic_tRNA*
-          pseudogenic_exon*
-      transposable_element_gene*
-        mRNA*
-          exon*
-
-Java program `misc.CanonicalGFF` was adopted for extracting coordinates of tRNA, rRNA, snoRNA, snRNA, and miRNA. Our aim is to remove reads mapping to these RNA categories so we are going to extracting their sequences and mapping reads to them. Recall that in the `features` file we see `exon` under tRNA, rRNA, snoRNA, and snRNA. Also miRNA under miRNA_primary_transcript, where it was found that miRNA records are like mature miRNAs and miRNA_primary_transcript records are like precursors. So extracting exon regions for tRNA, rRNA, snoRNA and snRNA AND extracting miRNA_primary_transcript (but not miRNA) regions for miRNA_primary_transcript should be desirable. The two parameters of the `-GE` option are telling the parent-child combinations to be extracted.
-
-	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -GE tRNA:snoRNA:snRNA:rRNA:miRNA_primary_transcript exon:miRNA_primary_transcript -O filter.cgff
-	ID attribute (-idAttr) not assigned, using default: ID
-	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
-	program: CanonicalGFF
-	input GFF file (-I): Araport11_GFF3_genes_transposons.201606.gff
-	output filename (-O): filter.cgff
-	gene-exon feature pairs (-GE): [[tRNA:snoRNA:snRNA:rRNA:miRNA_primary_transcript, exon:miRNA_primary_transcript]]
-	ID attribute (-idAttr): ID
-	parent attribute list (-parentAttr)): [Parent, Derives_from]
-	intron preserving (-IP)): false
-
-The following example should show how `misc.CanonicalGff` works: coordinates of exon records under tRNA AT1G11010.1 were collected under AT1G11010.1 in the `.cgff` file.
-
-	ubuntu@ubuntu20:~/DB$ grep AT1G11010.1 Araport11_GFF3_genes_transposons.201606.gff
-	Chr1    Araport11       tRNA    3676607 3676691 38      +       .       ID=AT1G11010.1;Parent=AT1G11010;Note=tRNA-Met;computational_description=pre-tRNA-tRNA-Met (anticodon: CAT);Dbxref=gene:1005715222;Name=AT1G11010.1
-	Chr1    Araport11       exon    3676607 3676645 38      +       .       ID=AT1G11010:exon:1;Parent=AT1G11010.1;Name=AT1G11010:exon:1
-	Chr1    Araport11       exon    3676656 3676691 38      +       .       ID=AT1G11010:exon:2;Parent=AT1G11010.1;Name=AT1G11010:exon:2
-
-	ubuntu@ubuntu20:~/DB$ head -1472 filter.cgff | tail -n 3
-	>AT1G11010.1    Chr1    3676607 3676691 +
-	3676607 3676645
-	3676656 3676691
-
-Base on these extracted coordinates, perl script `SeqGen.pl` was adopted for extracting sequences. After that, we applied `bowtie2-build` to make them into a bowtie2 database so that we can map Ribo-seq reads to them for filtering.
-
-	ubuntu@ubuntu20:~/DB$ SeqGen.pl filter.fasta TAIR10_chr_all.fas filter.cgff
+### Files
 
-	ubuntu@ubuntu20:~/DB$ bowtie2-build filter.fasta filterBase
-
-The following command is for: extracting the Ribo-seq fastq.gz file into a text FASTQ, mapping these Ribo-seq reads using the `Mapping.pl` script, and finally remove the extracted text FASTQ. Parameter meaning of `Mapping.pl`:
-
-1. `x`: no meaning but needed
-1. `root-ctr-0h-r1.fastq`: the input FASTQ file
-1. `root-ctr-0h-r1.filter.bam`: the desired output BAM filename
-1. `MappingBowtie.pl`: ask our bowtie2 wrapper to do the mapping
-1. `-target DB/filterBase`: by taking `DB/filterBase` as the reference for mapping
-1. `-p 7`: bowtie2 option for using 7 threads (the VM running the example got 8 vCPUs)
-1. `-k 30 --sensitive`: bowtie2 option for reporting at most 30 alignments under the `sensitive` criterion. It should be notice that bowtie2 tends to report exactly one alignment without `-k 30`
-1. `--gbar 151`: bowtie2 option for not opening gap for first 151bps in reads (and our reads are all shorter than 151bps)
-1. `-ID 0.95`: wrapper option for filtering alignments by identity>=0.95 (identity=#matching bases/read length)
-1. `-SamTmp root-ctr-0h-r1.filter.tmp.sam`: save non-mapping reads and reads with identity<0.95 into the specified file
-
-.
-
-	ubuntu@ubuntu20:~$ gzip -dc src/root-ctr-0h-r1.fastq.gz > root-ctr-0h-r1.fastq; Mapping.pl x root-ctr-0h-r1.fastq root-ctr-0h-r1.filter.bam MappingBowtie.pl -target DB/filterBase -p 7 -k 30 --gbar 151 --sensitive -ID 0.95 -SamTmp root-ctr-0h-r1.filter.tmp.sam; rm root-ctr-0h-r1.fastq
-	Total query reads: 58082938
-	([Bowtie]29946_Query1.fasta) SAM ID filter (0.95) reads: 58082938 -> 26290949
-	[bam_sort_core] merging from 15 files and 1 in-memory blocks...
-	Total SAM output reads: 26290949
-
-In so doing, `root-ctr-0h-r1.filter.tmp.sam` is storing Ribo-seq reads not mapping to those undesired RNAs. `sam2fas.pl` was adopted for translating SAM records into FASTA. The perl one-liner `perl -ne` is to retain reads with lengths between 25bps to 50bps. `root-ctr-0h-r1.pass1.fasta` is the read file we are going to process in the next step.
-
-	ubuntu@ubuntu20:~$ sam2fas.pl root-ctr-0h-r1.filter.tmp.sam root-ctr-0h-r1.pass0.fasta
-	(SAM to FASTA) root-ctr-0h-r1.filter.tmp.sam -> root-ctr-0h-r1.pass0.fasta
-
-	ubuntu@ubuntu20:~$ cat root-ctr-0h-r1.pass0.fasta | perl -ne 'chomp; if(/^>/){ $tmp=$_ }elsif(25<=length($_) && length($_)<=50){ print "$tmp\n$_\n" }' > root-ctr-0h-r1.pass1.fasta
-
-### Mapping reads to Araport11 transcriptome
-
-Again, `misc.CanonicalGFF` was adopted for collecting coordinates of Araport11 transcriptome, `SeqGen.pl` was for extracting sequences, and `bowtie2-build` was for making them into a bowtie2 reference.
-
-	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport11.transcriptome.cgff -GE mRNA:lnc_RNA:antisense_lncRNA:transcript_region:tRNA:antisense_RNA:snoRNA:ncRNA:snRNA:rRNA five_prime_UTR:exon:CDS:three_prime_UTR -GE miRNA_primary_transcript miRNA_primary_transcript -GE pseudogenic_transcript:pseudogenic_tRNA pseudogenic_exon
-	ID attribute (-idAttr) not assigned, using default: ID
-	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
-	program: CanonicalGFF
-	input GFF file (-I): Araport11_GFF3_genes_transposons.201606.gff
-	output filename (-O): araport11.transcriptome.cgff
-	gene-exon feature pairs (-GE): [[mRNA:lnc_RNA:antisense_lncRNA:transcript_region:tRNA:antisense_RNA:snoRNA:ncRNA:snRNA:rRNA, five_prime_UTR:exon:CDS:three_prime_UTR], [miRNA_primary_transcript, miRNA_primary_transcript], [pseudogenic_transcript:pseudogenic_tRNA, pseudogenic_exon]]
-	ID attribute (-idAttr): ID
-	parent attribute list (-parentAttr)): [Parent, Derives_from]
-	intron preserving (-IP)): false
-
-	ubuntu@ubuntu20:~/DB$ SeqGen.pl araport11.transcriptome.fasta TAIR10_chr_all.fas araport11.transcriptome.cgff
-
-	ubuntu@ubuntu20:~/DB$ bowtie2-build araport11.transcriptome.fasta araport11.transcriptome
-
-Again, we applied the `Mapping.pl` and the bowtie2 wrapper for read mapping. Similarily, only alignments with identity>=0.95 were accepted. Non-pass reads were saved in `root-ctr-0h-r1.transcriptome.filtered.sam`.
-
-	ubuntu@ubuntu20:~$ Mapping.pl x root-ctr-0h-r1.pass1.fasta root-ctr-0h-r1.transcriptome.bam MappingBowtie.pl -target DB/araport11.transcriptome -p 7 -k 30 --gbar 151 --sensitive -ID 0.95 -SamTmp root-ctr-0h-r1.transcriptome.filtered.sam
-	Total query reads: 31509683
-	([Bowtie]30237_Query1.fasta) SAM ID filter (0.95) reads: 31509683 -> 26711476
-	[bam_sort_core] merging from 13 files and 1 in-memory blocks...
-	Total SAM output reads: 26711476
-
-Because `root-ctr-0h-r1.transcriptome.bam` was mad by mapping reads to the transcriptome, the mapping coordinates in the BAM file would be all corrsonding to transcripts but not the genome. The following command was applied to transferring transcriptome coordinates into genome coordinates.
-
-	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.transcriptome.bam -O /dev/stdout -quiet true -filter translation DB/araport11.transcriptome.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo root-ctr-0h-r1.transcriptome.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin
-
-Surely, reads without identity>=0.95 to the transcriptome were saved in `root-ctr-0h-r1.transcriptome.filtered.sam` and `sam2fas.pl` was applied to saving them into the FASTA file `root-ctr-0h-r1.transcriptome.filtered.fasta`.
-
-	ubuntu@ubuntu20:~$ sam2fas.pl root-ctr-0h-r1.transcriptome.filtered.sam root-ctr-0h-r1.transcriptome.filtered.fasta
-
-### Mapping reads to junction-spanning sequences
-
-This is an _optional_ step. Suggested if the genome got non-enriched transcriptome annotation.
-
-If the genome to be studied got non-enriched genome annotation and there were sufficient RNAseq dataset for inferring non-database splicing junction, it would have been desirable to generate sequenes spanning junctions that are supported by RNAseq and mapping Ribo-seq reads to them. In so doing, it is possible to infer non-dabase junction with Ribo-seq evidence.
-
-The following example is showing how to use java program `special.JunctionCGFF` to extract junction information supported by RNAseq data (in BAM files). It reads multiple BAM files of RNAseq datasets, excludes alignments with fragile blocks (shorter than 10bps), adopts splicing junctions supported by 10 or more reads, and avoiding defined splicing junction in `araport11.transcriptome.cgff`. For each splicing junction, flanking 49bps were included for sequence extraction.
-
-    ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar special.JunctionCGFF -M SAM RNAseq_1.bam -M SAM RNAseq_2.bam -O RNAseqJunction -minB 10 -minDepth 10 -minSplicingPos 4 -flanking 49 -model araport11.transcriptome.cgff
-
-The output is `RNAseqJunction.cgff` so we use it to extract sequences and make them into a bowtie2 reference.
-
-    ubuntu@ubuntu20:~/DB$ SeqGen.pl RNAseqJunction.fasta TAIR10_chr_all.fas RNAseqJunction.cgff
-
-    ubuntu@ubuntu20:~/DB$ bowtie2-build RNAseqJunction.fasta RNAseqJunction
-
-Some commands are recommended for further checking. The following one is for making sure that every junction-spanning sequence is 98bp long. Avoiding junctions very close to chromosome ends.
-
-	ubuntu@ubuntu20:~/DB$ cat RNAseqJunction.fasta | perl -ne 'chomp; if(/^>(\S+)/){ $id=$1 }else{ $hash{$id}+=length($_) } if(eof){ for $key (keys %hash){ print "$hash{$key}\n" } }' | perl -ne 'chomp; $hash{$_}++; if(eof){ for $key (sort {$a<=>$b} keys %hash){ print "$key\t$hash{$key}\n" } }'
-	98      57991
-
-The following perl one-liner is to generate coordinate file (`RNAseqJunction.mid.cgff`) that stores the center dimer for each junction-spanning sequence. In so doing, we are able to make sure mapping reads are passing the junctions in some later step.
-
-	ubuntu@ubuntu20:~/DB$ cat RNAseqJunction.fasta | perl -ne 'chomp; if(/^>(\S+)/){ $id=$1 }else{ $hash{$id}+=length($_) } if(eof){ for $key (sort {$a cmp $b} keys %hash){ print "$key\t$hash{$key}\n" } }' | perl -ne 'chomp; ($id,$len)=split; print ">$id\t$id\t".($len/2)."\t".($len/2+1)."\n".($len/2)."\t".($len/2+1)."\n"' > RNAseqJunction.mid.cgff
-
-Similarily, we applied `Mapping.pl` and a bowtie2 wrapper for mapping reads from the last stage to these junction-spanning sequences. It was noticed that only 3270 reads were mapping to these junction-spanning sequences. This should be because of enriched annotation of arabidopsis.
-
-	ubuntu@ubuntu20:~$ Mapping.pl x root-ctr-0h-r1.transcriptome.filtered.fasta root-ctr-0h-r1.rnaseqJunction.bam MappingBowtie.pl -target DB/RNAseqJunction -p 7 -k 30 --gbar 151 --sensitive -ID 0.95 -SamTmp root-ctr-0h-r1.rnaseqJunction.filtered.sam
-	Total query reads: 4798207
-	([Bowtie]30434_Query1.fasta) SAM ID filter (0.95) reads: 4798207 -> 3270
-	Total SAM output reads: 3270
-
-Again, alignment coordinates are corresponding to junction-spanning sequences. The following command is for making sure that these reads are spanning the junctions (covering center dimers of junction-spanning sequences) and transferrring read alignments into genome coordinates.
-
-	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.rnaseqJunction.bam -O /dev/stdout -Un root-ctr-0h-r1.rnaseqJunction.filtered2.sam -quiet true -filter gene -GFF DB/RNAseqJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo root-ctr-0h-r1.rnaseqJunction.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin
-
-Take a short look at the translated BAM file. It was found that alignments are all containing D operators in their CIGAR strings.
-
-	ubuntu@ubuntu20:~$ samtools view root-ctr-0h-r1.rnaseqJunction.translated.bam | head -3
-	HWI-ST615:762:H9PFHADXX:1:1101:2712:29480_1:N:0:TTAGGC  16      Chr1    28896241        0       26M192D1M       *       0       0       AGTATTTAACTGGTGGTGGTGGGGACT     *   NM:i:192 XM:i:0  MD:Z:26^TTGTAAACCGGAGGAGGCGAGTAGTGCTTAACCGGTGGTGGTGGGGACTTGTAAACCGGAGGAGGGGAGTAGTATTTAACTGGTGGTGGTGGGGACTTGTAAACCGGAGGAGGGGAGTAATGCTTAACCGGTGGTGGGGGAGACTTGTAAACCGGAGGAGGGGAGTAGTGCTTAACCGGTGGTGGGGGAGAC1
-	HWI-ST615:762:H9PFHADXX:1:1101:2712:29480_1:N:0:TTAGGC  16      Chr1    28896337        0       26M264D1M       *       0       0       AGTATTTAACTGGTGGTGGTGGGGACT     *   NM:i:264 XM:i:0  MD:Z:26^TTGTAAACCGGAGGAGGGGAGTAATGCTTAACCGGTGGTGGGGGAGACTTGTAAACCGGAGGAGGGGAGTAGTGCTTAACCGGTGGTGGGGGAGACTTGTAAACCGGAGGAGGGGAGTAGTGCTTAACCGGTGGTGGGGGAGACTTGTAAACCGGAGGAGGGGAGTAGTGCTTAACCGGTGGTGGGGGAGACTTGTAAACCGGTGGTGGGGGAGACTTGTAAACCGGAGGAGGGGAGTAGTACTTAACCGGTGGTGGGGGAGAC1
-	HWI-ST615:762:H9PFHADXX:1:1101:2712:29480_1:N:0:TTAGGC  16      Chr1    28896241        0       26M144D1M       *       0       0       AGTATTTAACTGGTGGTGGTGGGGACT     *   NM:i:144 XM:i:0  MD:Z:26^TTGTAAACCGGAGGAGGCGAGTAGTGCTTAACCGGTGGTGGTGGGGACTTGTAAACCGGAGGAGGGGAGTAGTATTTAACTGGTGGTGGTGGGGACTTGTAAACCGGAGGAGGGGAGTAATGCTTAACCGGTGGTGGGGGAGAC1
-
-Becase we did filtering twice (when Mapping.pl and when transferring coordinate), we will have to combine the two filtered SAM files into a FASTA.
-
-	ubuntu@ubuntu20:~$ cat root-ctr-0h-r1.rnaseqJunction.filtered.sam root-ctr-0h-r1.rnaseqJunction.filtered2.sam | sam2fas.pl /dev/stdin root-ctr-0h-r1.rnaseqJunction.filtered.fasta
-
-### Mapping to genome
-
-Use the filtered FASTA from the last mapping stage. The following `Mapping.pl` command applied a blat wrapper for read mapping.Parameter meaning of `Mapping.pl`:
-
-1. `-split 7`: fork 7 processes for running blat (blat is not threaded)
-1. `x`: no meaning but needed
-1. `root-ctr-0h-r1.rnaseqJunction.filtered.fasta`: input read file
-1. `root-ctr-0h-r1.genome.bam`: the desired output BAM filename
-1. `MappingBlat.pl`: ask our blat wrapper to do the mapping
-1. `-unmap`: blat will not include unmapped reads in its PSL output, this wrapper option is for including unmapped records in the output SAM
-1. `-md`: this wrapper option is for include MD tags in output SAM
-1. `-target DB/TAIR10_chr_all.fas`: taking `DB/TAIR10_chr_all.fas` as the reference for mapping
-1. `-q=rna -t=dna`: blat options for mapping rna queries to dna sequences
-
-.
-
-	ubuntu@ubuntu20:~$ Mapping.pl -split 7 x root-ctr-0h-r1.rnaseqJunction.filtered.fasta root-ctr-0h-r1.genome.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna
-	Split processing...done
-	Total query reads: 4795394
-	Loaded 119667750 letters in 7 sequences
-	Loaded 119667750 letters in 7 sequences
-	Loaded 119667750 letters in 7 sequences
-	Loaded 119667750 letters in 7 sequences
-	Loaded 119667750 letters in 7 sequences
-	Loaded 119667750 letters in 7 sequences
-	Loaded 119667750 letters in 7 sequences
-	Searched 21172266 bases in 685057 sequences
-	Searched 21314798 bases in 685057 sequences
-	Searched 21352320 bases in 685057 sequences
-	Searched 21164632 bases in 685057 sequences
-	Searched 21495564 bases in 685052 sequences
-	Searched 21345796 bases in 685057 sequences
-	Searched 21347274 bases in 685057 sequences
-	[bam_sort_core] merging from 1 files and 1 in-memory blocks...
-	Total SAM output reads: 4795394
-
-Because Ribo-seq reads are short and might be noisily mapped to the genome, a number of filters were applied to alignments made by blat:
-
-1. `-filter ID 0.95`: accepts only with identity>=0.95
-1. `-filter J 2 -filter minB 8`: by connecting indel shorter than 2bps, all alignment blocks should be no shorter than 8bps
-1. `-filter ExactEnds 4`: alignment ends (4bps each) should be matching bases
-1. `-filter indel deletion -mode maximum -max 1000`: intronic gap cannot be longer than 1000bps
-
-.
-
-	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAMun root-ctr-0h-r1.genome.bam -O /dev/stdout -Un root-ctr-0h-r1.genome.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo root-ctr-0h-r1.genome.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin
-
-Finally, we merged the three BAM files together into root-ctr-0h-r1.merged.bam. Note that this file is sort-by-name.
-
-	ubuntu@ubuntu20:~$ samtools merge -fn root-ctr-0h-r1.merged.bam root-ctr-0h-r1.transcriptome.translated.bam root-ctr-0h-r1.rnaseqJunction.translated.bam root-ctr-0h-r1.genome.pass.bam
-	[W::bam_merge_core2] No @HD tag found.
-
-The following command is for reporting accepted read counts at each stage. It should take time, especially when there are a number of samples. You may like to append ` | head -100` after `samtools view $_` to see if the command is working.
-
-	ubuntu@ubuntu20:~$ ls *.pass.bam *.translated.bam | perl -ne 'chomp; /(.+?)\.(.+?)\./; print "FILE: $1 $2\n"; system "samtools view $_"' | perl -ne 'chomp; if(/^FILE:\s(\S+)\s(\S+)/){ $file=$1; $tag=$2; $files{$file}=1; $tags{$tag}=1; }else{ @t=split; $cnt{$file}{$tag}++ if $t[0] ne $last; $last=$t[0] } if(eof){ for $t (sort keys %tags){ print "\t$t" } print "\n"; for $f (sort keys %files){ print "$f"; for $t (sort keys %tags){ if(exists $cnt{$f}{$t}){ print "\t$cnt{$f}{$t}" }else{ print "\t0" } } print "\n" } }'
-			genome  rnaseqJunction  transcriptome
-	root-ctr-0h-r1  293156  2813    26711476
-
-### Read counting and RPKM computation
-
-In this corresponding study, we are interested in Ribo-seq expression levels in mRNA, lnc_RNA, and ncRNA. For this time, we don't apply the `misc.CanonicalGFF` program for coordinate extraction because mRNA records under transposable_element_gene also got exon children. To avoid mistakenly include those TE genes, we applied the `misc.ModelCGFF` program. The parameter `-GRE gene mRNA:lnc_RNA:ncRNA five_prime_UTR:exon:three_prime_UTR:CDS` is extracting records rooted under gene records so that TE genes would be avoided.
-
-	ubuntu@ubuntu20:~/DB$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.ModelCGFF -GFF3 Araport11_GFF3_genes_transposons.201606.gff -O target -GRE gene mRNA:lnc_RNA:ncRNA five_prime_UTR:exon:three_prime_UTR:CDS -IP true
-	ID attribute (-idAttr) not assigned, using default: ID
-	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
-	program: ModelCGFF
-	GFF3 filename (-GFF3): Araport11_GFF3_genes_transposons.201606.gff
-	ID attribute (-idAttr): ID
-	parent attribute list (-parentAttr)): [Parent, Derives_from]
-	gene-rna-exon feature triples (-GRE): [[gene, mRNA:lnc_RNA:ncRNA, five_prime_UTR:exon:three_prime_UTR:CDS]]
-	intron preserving merged model (-IP)): true
-	representative list (-rep): null
-	output prefix (-O): target
-
-Taking `target.cgff` (containing exon coordinates of mRNA, lnc_RNA, and ncRNA) and the merged BAM file (note: sort-by-name) together, we are able to do read counting using `rnaseq.RPKMComputer` for collected genes (i.e.: mRNA, lnc_RNA, and ncRNA). The option `-direction true` is asking the program to do counting only if a read and a gene is in the same orientation. The option `-geneOnly true` is asking the program to take only gene-mapping reads for library size when computing RPKMs. This should avoid affection from reads mapping to other gene categories.
-
-	ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar rnaseq.RPKMComputer -GFF DB/target.cgff -M SAM root-ctr-0h-r1.merged.bam -O root-ctr-0h-r1 -direction true -geneOnly true
+1. wrap scripts, java programs, and prebuild bowtie2 index files for Arabidopsis theliana (TAIR10 genome + 2016ver Araport11 annotation): [riboFMC.tar.gz](https://maccu.project.sinica.edu.tw/20230330/riboFMC.tar.gz)
+> * setup.pl: evnironment checking script, would download TAIR10 assembly from TAIR FTP under user agreement
+> * filter.pl: wrap script for filtering, defaultly against riboFMC/db/filterBase (Araport11 tRNAs, miRNAs, snoRNAs, snRNAs, and rRNAs)
+> * mapping.pl: wrap script for mapping, defaultly against db/araport11.transcriptome (Araport11 transcriptome)
+> * counting.pl: wrap script for counting, deafultly against db/target.cgff (Araport11 mRNA(with CDS), lnc_RNA, and ncRNA)
+2. packaged files in riboFMC.tar.gz
+> * riboFMC/jar/rackj.jar: JAR file from https://sourceforge.net/projects/rackj/
+> * riboFMC/jar/sam-1.89.jar: JAR file from https://sourceforge.net/projects/picard/
+> * riboFMC/jar/*.txt: licenses and license related files
+> * directory riboFMC/db: prebuild bowtie2 index files and other genome coordinate files
+> * directory riboFMC/scripts: necessary scripts extracted from https://sourceforge.net/projects/rackj/
+3. Excel template for Z-test comoparison: [CompareRPKMs.xlsx](https://maccu.project.sinica.edu.tw/20230330/CompareRPKMs.xlsx)
+
+### Running the wrap scripts
+
+Here is an example of running the wrap scripts using a fresh new ubuntu 20.40 virtual machine, with 4 vCPUs and 8GB ram. The first step is to download the package and extract it.
+
+	ubuntu@test:~$ wget https://maccu.project.sinica.edu.tw/20230330/riboFMC.tar.gz
+	--2023-03-31 02:28:05--  https://maccu.project.sinica.edu.tw/20230330/riboFMC.tar.gz
+	Resolving maccu.project.sinica.edu.tw (maccu.project.sinica.edu.tw)... 140.109.4.241
+	Connecting to maccu.project.sinica.edu.tw (maccu.project.sinica.edu.tw)|140.109.4.241|:443... connected.
+	HTTP request sent, awaiting response... 200 OK
+	Length: 130601012 (125M) [application/octet-stream]
+	Saving to: 'riboFMC.tar.gz'
+
+	riboFMC.tar.gz                              100%[========================================================================================>] 124.55M   299MB/s    in 0.4s
+
+	2023-03-31 02:28:05 (299 MB/s) - 'riboFMC.tar.gz' saved [130601012/130601012]
+
+	ubuntu@test:~$ tar -zxvf riboFMC.tar.gz
+	(...)
+
+Running the setup script riboFMC/setup.pl. Since java, bowtie2, samtools and perl module Bio::DB::Fasta are required, we installed them by installing corresponding ubuntu packages (openjdk-11-jre-headless bowtie2 samtools bioperl).
+
+	ubuntu@test:~$ riboFMC/setup.pl
+	Base directory: riboFMC
+
+	checking java...
+	It seems that no java installed
+
+	checking bowtie2...
+	It seems that no bowtie2 installed
+
+	checking samtools...
+	It seems that no samtools installed
+
+	checking perl module Bio::DB::Fasta...
+	It seems that perl module Bio::DB::Fasta is not installed
+	You may install it via intalling bioperl
+
+	riboFMC/db/TAIR10_chr_all.fas not existing or incorrect
+	Enter "yes" to download from TAIR or Ctrl-C to exit
+	^C
+
+	ubuntu@test:~$ sudo apt install openjdk-11-jre-headless bowtie2 samtools bioperl
+
+Running the setup script again. This time no messages saying something not installed. Enter "yes" to download TAIR10 genome sequences from TAIR FTP site. Note that the downloaded version is "TAIR10" but not "TAIR10.1".
+
+	ubuntu@test:~$ tsocks riboFMC/setup.pl
+	Base directory: riboFMC
+
+	checking java...
+
+	checking bowtie2...
+
+	checking samtools...
+
+	checking perl module Bio::DB::Fasta...
+
+	riboFMC/db/TAIR10_chr_all.fas not existing or incorrect
+	Enter "yes" to download from TAIR or Ctrl-C to exit
+	yes
+	(...)
+	Downloaded: 7 files, 116M in 14s (8.49 MB/s)
+	Fixing sequence headers...done
+	build FASTA index...done
+
+Assuming that file src/root-ctr-0h-r1.fastq.gz is of adapter-clean Ribo-seq FASTQ. Our first step is to remove reads matching to Araport11 tRNAs, miRNAs, snoRNAs, snRNAs, and rRNAs. The default bowtie2 index riboFMC/db/filterBase was built exactly using Araport11 tRNAs, miRNAs, snoRNAs, snRNAs, and rRNAs as input. The output FASTA gzip file root-ctr-0h-r1.fasta.gz should store reads that have no qualified alignments to Araport11 tRNAs, miRNAs, snoRNAs, snRNAs, and rRNAs.
+
+	ubuntu@test:~$ riboFMC/filter.pl
+	Usage: filter.pl [options] <inFASTQ> <outFASTA.gz>
+		   -p <number of bowtie2 threads> (default 3)
+		   -k <number of bowtie2 alignments per read> (default 30)
+		   -x <bowtie2 index path> (default riboFMC/db/filterBase)
+		   -minLen <minimum read length to keep> (default 25)
+	NOTE: <inFASTQ> can be a .gz file.
+
+	ubuntu@test:~$ riboFMC/filter.pl src/root-ctr-0h-r1.fastq.gz root-ctr-0h-r1.fasta.gz
+	Base directory: riboFMC
+	Executing command: bowtie2 -p 3 -k 30 --gbar 151 --sensitive -x riboFMC/db/filterBase -U src/root-ctr-0h-r1.fastq.gz | riboFMC/scripts/sam_filter.pl -ID 0.95 /dev/null /dev/stdout | riboFMC/scripts/sam2fas.pl -silent /dev/stdin /dev/stdout | perl -ne 'chomp; if(/^>/){ $tmp=$_ }elsif(25<=length($_) && length($_)<=50){ print "$tmp\n$_\n" }' | gzip -c > root-ctr-0h-r1.fasta.gz
+	Bowtie2 is running, and the following message is made by bowtie2:
+	58082938 reads; of these:
+	  58082938 (100.00%) were unpaired; of these:
+		31150236 (53.63%) aligned 0 times
+		1382959 (2.38%) aligned exactly 1 time
+		25549743 (43.99%) aligned >1 times
+	46.37% overall alignment rate
+
+Taking reads not mapping to the filter base, we mapped them to Araport11 transcriptome. The default bowtie2 index riboFMC/db/araport11.transcriptome was built exactly based on all Araport11 transcript sequences (no matter coding or non-coding), where the sequence coordinates are saved in riboFMC/db/araport11.transcriptome.cgff. In short, the mapping procedure is to map reads to Araport11 transcriptome and translate alignment coordinates from transcript coordinates to genome coordinates using infomation stored in riboFMC/db/araport11.transcriptome.cgff. Note that the output BAM file is non-sorted and read IDs inside should be in the same order as in the source FASTA file.
+
+	ubuntu@test:~$ riboFMC/mapping.pl
+	Usage: mapping.pl [options] <inFASTA> <outBAM>
+		   -p <number of bowtie2 threads> (default 3)
+		   -k <number of bowtie2 alignments per read> (default 30)
+		   -x <bowtie2 index path> (default riboFMC/db/araport11.transcriptome)
+		   -trans <translation coordinate> (default riboFMC/db/araport11.transcriptome.cgff)
+		   -genome <genome FASTA> (default riboFMC/db/TAIR10_chr_all.fas)
+	NOTE: <inFASTA> can be a .gz file.
+
+	ubuntu@test:~$ riboFMC/mapping.pl root-ctr-0h-r1.fasta.gz root-ctr-0h-r1.bam
+	Executing command: bowtie2 -p 3 -k 30 --gbar 151 --sensitive -x riboFMC/db/araport11.transcriptome -f -U root-ctr-0h-r1.fasta.gz | java -classpath riboFMC/jar/rackj.jar:riboFMC/jar/sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -quiet true -filter ID 0.95 -filter translation riboFMC/db/araport11.transcriptome.cgff | riboFMC/scripts/psl2sam.pl riboFMC/db/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo root-ctr-0h-r1.bam -T riboFMC/db/TAIR10_chr_all.fas /dev/stdin
+	Bowtie2 is running, and the following message is made by bowtie2:
+	31509683 reads; of these:
+	  31509683 (100.00%) were unpaired; of these:
+		3499134 (11.10%) aligned 0 times
+		14583820 (46.28%) aligned exactly 1 time
+		13426729 (42.61%) aligned >1 times
+	88.90% overall alignment rate
+
+Finally, per-gene read counting was done based on the BAM file from the the last step against genome coordinate of selected genes. The default coordinate file riboFMC/db/target.cgff stores coordinates of Araport11 coding genes, lnc_RNAs, and ncRNAs.
+
+	ubuntu@test:~$ riboFMC/counting.pl
+	Usage: counting.pl [options] <inBAM> <outPrefix>
+		   -count <counting coordinate> (default riboFMC/db/target.cgff)
+	NOTE: <outPrefix>.geneRPKM will store read counts and RPKM values.
+
+	ubuntu@test:~$ riboFMC/counting.pl root-ctr-0h-r1.bam root-ctr-0h-r1
+	Base directory: riboFMC
+	Executing command:  java -classpath riboFMC/jar/rackj.jar:riboFMC/jar/sam-1.89.jar rnaseq.RPKMComputer -GFF riboFMC/db/target.cgff -M SAMun root-ctr-0h-r1.bam -O root-ctr-0h-r1 -direction true -geneOnly true -min 2
 	program: RPKMComputer
-	canonical GFF filename (-GFF): DB/target.cgff
+	canonical GFF filename (-GFF): riboFMC/db/target.cgff
 	mapping method/filename (-M):
-	  SAM : root-ctr-0h-r1.merged.bam
+	  SAMun : root-ctr-0h-r1.bam
 	output prefix (-O): root-ctr-0h-r1
 	block join factor (-J): 2
 	identity cutoff (-ID): 0.95
 	use exon region (-exon): true
 	check by containing (-contain, FALSE for by intersecting): false
-	minimum overlap (-min): 8
+	minimum overlap (-min): 2
 	check all alignment blocks (-ALL): true
 	care mapping direction (-direction): true
 	RPKM by gene-mapping reads only (-geneOnly): true
 	model filename (-model): null
 
-	#uniq reads: 3024178
-	#multi reads: 158571
-	#mapped reads: 3182749
+	#uniq reads: 3182831
+	#multi reads: 157133
+	#mapped reads: 3339964
 
-Output files were all prefixed by `root-ctr-0h-r1` and the `.geneRPKM` file is the most important for our purpose. This is a tab-delimited file and columns are for:
+The underlying java program generated a number of tab-delimited files prefixed with "root-ctr-0h-r1". For the purpose of measuring Ribo-seq expression level, the file to be used is "root-ctr-0h-r1.geneRPKM". This file contains five columns:
 
-1. gene ID. All RPKMComputer computations with the same `-GFF` input will output tables containing the same number of rows and the same order of genes.
-1. gene length in Kbps
-1. read counts of this genes, uniq-reads + multi-reads
-1. RPKM value based on read counts in the last column
-1. ratio of multi-reads in read counts. That is, `#uniq-read = #read*(1-multiRatio)`
+1. gene ID
+1. sum of exon lengths (in Kbps)
+1. sum of uniq-reads and multi-reads
+1. RPKM
+1. ratio of multi-reads
 
-.
+Note that read counting of uniq-reads and multi-reads and computation of RPKMs are following the description as in PMID:18516045. Also note that .geneRPKM file will list genes in the same order if using the same counting coordinate file.
 
-	ubuntu@ubuntu20:~$ head -8 root-ctr-0h-r1.geneRPKM
+	ubuntu@test:~$ head root-ctr-0h-r1.geneRPKM
 	#GeneID Length(Kbps)    #Reads  RPKM    multi/ALL       format:.geneRPKM
-	AT1G01010       1.688   99.0    18.427242958689508      0.0
-	AT1G01020       1.329   24.0    5.673928652533076       0.0
+	AT1G01010       1.688   105.0   18.62409040013435       0.0
+	AT1G01020       1.329   25.0    5.632137410051736       0.0
 	AT1G03987       0.272   0.0     0.0     0.0
 	AT1G01030       1.836   0.0     0.0     0.0
-	AT1G01040       6.279   63.0    3.152446145157382       0.0
-	AT1G01050       1.184   303.2253906671282       80.46582558074503       0.023828449
-	AT1G01060       2.763   45.0    5.117162852345587       0.0
+	AT1G01040       6.279   67.0    3.1947915999569148      0.0
+	AT1G01050       1.184   351.41863837391304      88.86511423787786       0.021110544
+	AT1G01060       2.763   50.0    5.418103957986795       0.0
+	AT1G01070       1.692   62.261062367080214      11.017279882014764      0.06843864
+	AT1G04003       0.209   0.0     0.0     0.0
+
+### The template Excel
+
+The following steps are suggest to use the template Excel file:
+
+1. Adjust numbers of control columns and treatment columns by inserting or deleting columns. Make sure Excel formulas in columns Pt and Pc are covering correct treatment and control columns respectively.
+1. All the .geneRPKM files from the counting step have the same order of genes. Copy and fill columns with gene information and RPKM values.
+1. Use Excel Autofill function to duplicate formulas in row 2 under columns Pt, Pc, ..., logFC to all rows.
+
+The column Z-TEST is for Z-test p-values (PMID:10359602), and the column logFC is for log2-fold-change.
