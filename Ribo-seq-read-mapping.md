@@ -1,6 +1,4 @@
-This document describes a number of bioinformatics steps in a STAR protocol. Refer the [environment setting](General-setup) if needed.
-
-Assuming that a fastq.gz file of adapter removed reads of one single arabidopsis Ribo-seq sample to be processed. The aim is to remove tRNA, rRNA, snoRNA, snRNA, and miRNA reads first, and to take all other reads for counting.
+Methods and wrap scripts described here are specifically for Arabidopsis theliana, which has relatively enriched genome annotation. To deal with non-model organisms that might have a certain portion of splicing junctions unreveal in its genome annotation file, please refer [here](https://github.com/wdlingit/cop/wiki/Ribo-seq-read-mapping,-customization-example) for a possible approach.
 
 ### Removing reads from tRNA, rRNA, snoRNA, snRNA, and miRNA
 
