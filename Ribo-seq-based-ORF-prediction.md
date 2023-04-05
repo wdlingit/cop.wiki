@@ -89,4 +89,4 @@ Just for example, we may replace DB/target.model (genome coordinates of transcri
 	AT1G04425.1     Chr1    1194187 1196889 1194187 1196889 ORF_1   1194188 1194193 M*
 	AT1G04425.1     Chr1    1194187 1196889 1194187 1196889 ORF_2   1194194 1195450 METLKTLVSSCPSLFLHQIRRQNAANHKEYC*
 
-It is rather reasonable to filter lines according to the last column (AA sequence).
+It is rather reasonable to filter lines according to length of predicted AA sequence (last column).
