@@ -37,7 +37,7 @@ The output file `root-ctr-0h-r1.geneCoverage` is storing read depth of Ribo-seq 
 	AT1G01020.4     Chr1    6788    16      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	AT1G01020.5     Chr1    6788    16      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 
-NOTE: It would be a good idea to collect all Ribo-seq BAM files together for computing aggregated footprints. When the result is not satisfactory, a _dummy_ .geneCoverage file should be considered.
+**NOTE**: It would be a good idea to collect all Ribo-seq BAM files together for computing aggregated footprints. When the result is not satisfactory, a _dummy_ .geneCoverage file should be considered.
 
 	ubuntu@test:~$ cat DB/target.model | perl -ne 'chomp; if($.==1){print "#GeneID\tchr\tstart\treadCnt\tCoverageArray\n"} if(/>/){ @t=split; $regionLen=$t[3]-$t[2]+1; @arr=(1) x $regionLen; print substr($t[0],1) . "\t$t[1]\t$t[2]\t1\t[" . join(", ",@arr) . "]\n" }' > target.dummy.geneCoverage
 
@@ -54,4 +54,14 @@ Arrays in the dummy file would be filled with all 1's.
 
 ### ORF prediction
 
-### Possible filtering
+With a .geneCoverage file and genome FASTA, I used to use RPFpeptidePredict.pl(to be uploaded) to do ORF prediction. This script looks for ATGs from upstream 130bps (about 4*4*4*2) to downstream 130bps of Ribo-seq evidenced regions (given by a .geneCoverage file), and reports predicted peptides from an ATG to its first stop codon.
+
+	ubuntu@test:~$ ./RPFpeptidePredict.pl
+	Usage: RPFpeptidePredict.pl <cdsCGFF> <genomeFasta> <RPFcoverageArray> <outFilename>
+
+	ubuntu@test:~$ ./RPFpeptidePredict.pl DB/target.model DB/TAIR10_chr_all.fas target.dummy.geneCoverage predict.orf.tsv
+
+	ubuntu@test:~$ head -3 predict.orf.tsv
+	#geneID chr     start   stop    RPF_start       RPF_stop        orfID   AA_start        AA_stop AA_seq
+	AT1G01010.1     Chr1    3631    5899    3631    5899    ORF_1   3760    5630    MEDQVGFGFRPNDEELVGHYLRNKIEGNTSRDVEVAISEVNICSYDPWNLRFQSKYKSRDAMWYFFSRRENNKGNRQSRTTVSGKWKLTGESVEVKDQWGFCSEGFRGKIGHKRVLVFLDGRYPDKTKSDWVIHEFHYDLLPEHQRTYVICRLEYKGDDADILSAYAIDPTPAFVPNMTSSAGSVVNQSRQRNSGSYNTYSEYDSANHGQQFNENSNIMQQQPLQGSFNPLLEYDFANHGGQWLSDYIDLQQQVPYLAPYENESEMIWKHVIEENFEFLVDERTSMQQHYSDHRPKKPVSGVLPDDSSDTETGSMIFEDTSSSTDSVGSSDEPGHTRIDDIPSLNIIEPLHNYKAQEQPKQQSKEKVISSQKSECEWKMAEDSIKIPPSTNTVKQSWIVLENAQWNYLKNMIIGVLLFISVISWIILVG*
+	AT1G01010.1     Chr1    3631    5899    3631    5899    ORF_2   4020    4555    MLCGTSSLVEKTTKGIDRAGQRFLVNGSLPENLLRSRTSGDFVVRAFVVRLVIKGFWCSSMEDTLTKPNLIGLSTSSTTTSYQNIRGHMSSADLSTRVMMRTFYLLMQ*
