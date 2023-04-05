@@ -4,6 +4,54 @@ Please raise an issue if there is any questions.
 
 ### Collect Ribo-seq footprints
 
+Suppose that `root-ctr-0h-r1.bam` is a Ribo-seq BAM file sorted by names, and `target.model` was made following [this step](https://github.com/wdlingit/cop/wiki/Ribo-seq-read-mapping,-customization-example#read-counting-and-rpkm-computation). Java program `rnaseq.GeneCoverageArray` can be used for collecting Ribo-seq footprints in genome coordinates for individual gene models.
+
+	ubuntu@test:~$ java -classpath riboFMC/jar/rackj.jar:riboFMC/jar/sam-1.89.jar rnaseq.GeneCoverageArray -GFF DB/target.model -M SAMun root-ctr-0h-r1.bam -O root-ctr-0h-r1 -multi true -direction true
+	program: GeneCoverageArray
+	canonical GFF filename (-GFF): DB/target.model
+	mapping method/filename (-M):
+	  SAMun : root-ctr-0h-r1.bam
+	output prefix (-O): root-ctr-0h-r1
+	block join factor (-J): 2
+	identity cutoff (-ID): 0.95
+	use exon region (-exon): true
+	check by containing (-contain, FALSE for by intersecting): false
+	minimum overlap (-min): 8
+	check all alignment blocks (-ALL): true
+	include multi reads (-multi): true
+	care mapping direction (-direction): true
+	fill gaps between alignment blocks (-fill): false
+
+	#uniq reads: 1660545
+	#multi reads: 1450272
+
+The coordinate file `target.model` is storing genomic coordinates of gene models so some gene locus may have multiple gene models overlapping each other. In this example, option `-multi` was set as true to accept multi reads because genomic uniq reads may overlap multiple gene models and be considered as multi in the computation. Accordingly, numbers of uniq reads and multi reads are about 3M, which is about the same as the number in [the previous example](https://github.com/wdlingit/cop/wiki/Ribo-seq-read-mapping,-customization-example#read-counting-and-rpkm-computation).
+
+The output file `root-ctr-0h-r1.geneCoverage` is storing read depth of Ribo-seq reads following the gene model orientation (option `-direction true`) for each mapped gene model. Note that the numeric arrays are following chromosome orientation.
+
+	#GeneID chr     start   readCnt CoverageArray   format:.geneCoverage
+	AT1G01010.1     Chr1    3631    99      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	AT1G01020.1     Chr1    6788    16      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	AT1G01020.2     Chr1    6788    16      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	AT1G01020.3     Chr1    6788    16      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	AT1G01020.4     Chr1    6788    16      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	AT1G01020.5     Chr1    6788    16      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+
+NOTE: It would be a good idea to collect all Ribo-seq BAM files together for computing aggregated footprints. When the result is not satisfactory, a _dummy_ .geneCoverage file should be considered.
+
+	ubuntu@test:~$ cat DB/target.model | perl -ne 'chomp; if($.==1){print "#GeneID\tchr\tstart\treadCnt\tCoverageArray\n"} if(/>/){ @t=split; $regionLen=$t[3]-$t[2]+1; @arr=(1) x $regionLen; print substr($t[0],1) . "\t$t[1]\t$t[2]\t1\t[" . join(", ",@arr) . "]\n" }' > target.dummy.geneCoverage
+
+Arrays in the dummy file would be filled with all 1's.
+
+#GeneID chr     start   readCnt CoverageArray
+AT1G01010.1     Chr1    3631    1       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+AT1G01020.2     Chr1    6788    1       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+AT1G01020.6     Chr1    6788    1       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+AT1G01020.1     Chr1    6788    1       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+AT1G01020.3     Chr1    6788    1       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+AT1G01020.4     Chr1    6788    1       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+AT1G01020.5     Chr1    6788    1       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+
 ### ORF prediction
 
 ### Possible filtering
