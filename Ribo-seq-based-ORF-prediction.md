@@ -54,7 +54,7 @@ Arrays in the dummy file would be filled with all 1's.
 
 ### ORF prediction
 
-With a .geneCoverage file and genome FASTA, I used to use RPFpeptidePredict.pl(to be uploaded) to do ORF prediction. This script looks for ATGs from upstream 130bps (about 4*4*4*2) to downstream 130bps of Ribo-seq evidenced regions (given by a .geneCoverage file), and reports predicted peptides from an ATG to its first stop codon.
+With a .geneCoverage file and genome FASTA, I used to use RPFpeptidePredict.pl(to be uploaded) to do ORF prediction. This script looks for ATGs from upstream 130bps (about 4x4x4x2) to downstream 130bps of Ribo-seq evidenced regions (given by a .geneCoverage file), and reports predicted peptides from an ATG to its first stop codon.
 
 	ubuntu@test:~$ ./RPFpeptidePredict.pl
 	Usage: RPFpeptidePredict.pl <cdsCGFF> <genomeFasta> <RPFcoverageArray> <outFilename>
