@@ -3,3 +3,4 @@ This page describes programs and terminologies applied in the paper _An improved
 1. compare isoforms detected in ISOseq reads against database gene models and report alternative splicing events in reads
 1. summarize detected existing and novel isoforms for comparing samples in terms of expressed isoforms
 
+(not finished)
