@@ -137,7 +137,62 @@ In so doing, we will have a `rice.RAP.hybridCgff`. This file would contain the f
 
 In other words, in some sense, `rice.RAP.hybridCgff` contains all exon coordinates of all genes in the database. This file will will not be used in the following commands but it can help us to understand the coordinates.
 
-### Compute AS/isoform information of long reads
+### Compute AS/isoform information of long reads, setup examples
+
+A few long reads were faked for two gene locus. Their alignments are saved in file `example_align.bam`.
+
+The first one got two long reads, one with exactly the same coordinates with the only gene model, and the other got one intron retained.
+![ReadASEvent_ex01](https://github.com/wdlingit/cop/blob/main/pic/ReadASEvent_ex01.png)
+
+The second one got two gene models, where `Os01t0103600-01` is the representative.
+![ReadASEvent_ex02](https://github.com/wdlingit/cop/blob/main/pic/ReadASEvent_ex02.png)
+
+Java program `special.ReadASEvent`s is for comparing isoforms in long reads and comparing them against representative gene models in the database.
+```
+ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar special.ReadASEvent -GFF3 merged.gff -GRE gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -GPC gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -rep rice.test.repMap -M SAM example_align.bam -O example_align
+ID attribute (-idAttr) not assigned, using default: ID
+parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
+program: ReadASevent
+GFF3 filename (-GFF3): merged.gff
+ID attribute (-idAttr): ID
+parent attribute list (-parentAttr)): [Parent, Derives_from]
+gene-rna-exon feature triples (-GRE): [[gene, mRNA, exon:CDS:five_prime_UTR:three_prime_UTR]]
+gene-prot-cds feature triples (-GPC): [[gene, mRNA, exon:CDS:five_prime_UTR:three_prime_UTR]]
+hybrid CGFF replacement (-hybrid): null
+representative list (-rep): rice.test.repMap
+mapping method/filename (-M):
+  SAM : example_align.bam
+gene matcher method (-matcher): ISOseq
+accepted record filename (-A): null
+output prefix (-O): example_align
+block join factor (-J): 2
+identity cutoff (-ID): 0.95
+use exon region (-exon): true
+check by containing (-contain, FALSE for by intersecting): false
+minimum overlap (-min): 8
+check all alignment blocks (-ALL): true
+care mapping direction (-direction): false
+verify fit models only by junction (-junction): true
+```
+
+Option meanings:
+1. `-GFF3`: the genome annotation GFF3 file
+1. `-GRE`: gene-rna-exon feature triples to be extracted from the GFF3 file
+1. `-GPC`: gene-protein-cds feature triples to be extracted from the GFF3 file. When the input BAM file contains multiple alignments for one read, alignments will be compared to transcript regions (defined by `-GRE`) for picking the alignment that best fitting some transcript. When there are two or more alignments equally best fitting some transcripts, the alignment picking process will be repeated again using regions defined by `-GPC` in terms for coding regions.
+1. `-rep`: a gene-representative mapping tab-delimited file of all genes. This is for computing the coordinate information in the aforementioned `rice.RAP.hybridCgff`.
+1. `-M SAM example_align.bam`: use SAM format to read `example_align.bam`. For BAM files containing multiple alignments for one read, must make sure they are sorted by names.
+1. `-matcher ISOseq`: apply the aforementioned `GRE-GPC` alignment picking strategy.
+1. `-A`: the file to save accepted alignments. Would be useful if multiple alignments for one read.
+1. `-O`: output file prefix. The key report file would be a `.xls` file.
+1. `-J`: connect gaps if the insertion/deletion size is smaller than the specified size
+1. `-ID`: alignment identity threshold (matches/read length)
+1. `-exon`: use exon regions (or false for gene regions) for considering a read is hitting a gene
+1. `-contain`: based on regions defined by `-exon`, consider _hit_ by containment or intersection
+1. `-min`: minimum size of containment or intersection
+1. `-ALL`: need all read alignment block satisfying the above hitting criteria?
+1. `-direction`: should the alignment in the same orientation as the hitting gene?
+1. `-junction`: use only junction information for deciding fitting gene models. Note that single exon genes got non junctions (introns).
+
 
 All alternative splicing (AS) events were identified based on TAIR10 representative gene models plus additional exons from non-representative gene models. Introns fully subsumed by the neighbor exons were labeled as intron retained (IR) events. Overlapping exons that differed at their splice junctions were considered as alternative splicing donor or acceptor change events (AltD or AltA), respectively. Exons absent in its representative isoform were considered as exon skipping (ES) events. Finally, splicing events within the representative exon or intron were labeled as cryptic intron (CI) or cryptic exon (CE) events.
 
