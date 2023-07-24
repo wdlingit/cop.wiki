@@ -119,9 +119,9 @@ output prefix (-O): rice.RAP
 
 In so doing, we will have a `rice.RAP.hybridCgff`. This file would contain the following information for each gene:
 1. exon coordinates of the representative model
-2. exon coordinates of non-representative models that are not overlapping the representative
-3. representative exons numbered 1, 2, ... in gene orientation
-4. non-representative exons numbered as x^y for y-th additional exon behind x-th representative exon
+1. exon coordinates of non-representative models that are not overlapping the representative
+1. representative exons numbered 1, 2, ... in gene orientation
+1. non-representative exons numbered as x^y for y-th additional exon behind x-th representative exon
 
 ```
 >Os01t0103600-01        chr01   186250  190904  -
@@ -193,6 +193,29 @@ Option meanings:
 1. `-direction`: should the alignment in the same orientation as the hitting gene?
 1. `-junction`: use only junction information for deciding fitting gene models. Note that single exon genes got non junctions (introns).
 
+The output `.xls` file contains many columns.
+```
+ubuntu@ubuntu20:~$ head -1 example_align.xls | perl -ne 'chomp; @t=split(/\t/); for($i=0;$i<@t;$i++){ print "$i\t$t[$i]\n" }'
+0       #readID
+1       representative
+2       repLength
+3       measurement
+4       recall
+5       fitModels
+6       IR
+7       altD
+8       altA
+9       casseteE
+10      crypticI
+11      ES
+12      altTSE
+13      altTEE
+14      combination
+15      eventCnt
+16      headDist
+17      rearDist
+18      alignment2representative
+```
 
 All alternative splicing (AS) events were identified based on TAIR10 representative gene models plus additional exons from non-representative gene models. Introns fully subsumed by the neighbor exons were labeled as intron retained (IR) events. Overlapping exons that differed at their splice junctions were considered as alternative splicing donor or acceptor change events (AltD or AltA), respectively. Exons absent in its representative isoform were considered as exon skipping (ES) events. Finally, splicing events within the representative exon or intron were labeled as cryptic intron (CI) or cryptic exon (CE) events.
 
