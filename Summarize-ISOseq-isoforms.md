@@ -139,7 +139,7 @@ In other words, in some sense, `rice.RAP.hybridCgff` contains all exon coordinat
 
 ### Compute AS/isoform information of long reads, setup examples
 
-A few long reads were faked for two gene locus. Their alignments are saved in file `example_align.bam`. Java program `special.ReadASEvent`s is for comparing isoforms in long reads and comparing them against representative gene models in the database.
+A few long reads were faked for two gene locus. Their alignments are saved in file `example_align.bam`. Java program `special.ReadASEvent` is for comparing isoforms in long reads and comparing them against representative gene models in the database.
 ```
 ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar special.ReadASEvent -GFF3 merged.gff -GRE gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -GPC gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -rep rice.test.repMap -M SAM example_align.bam -O example_align
 ID attribute (-idAttr) not assigned, using default: ID
