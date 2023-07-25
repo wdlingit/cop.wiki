@@ -57,6 +57,8 @@ Arrays in the dummy file would be filled with all 1's.
 With a .geneCoverage file and genome FASTA, the script `RPFpeptidePredict.pl` in this repository can be used for ORF prediction. This script looks for ATGs from upstream 130bps (about 4x4x4x2) to downstream 130bps of regions evidenced by Ribo-seq (given by a .geneCoverage file), and reports predicted peptides from an ATG to its first stop codon.
 
 ```
+ubuntu@test:~$ git clone https://github.com/wdlingit/cop.git
+
 ubuntu@test:~$ ./cop/scripts/RPFpeptidePredict.pl
 Usage: RPFpeptidePredict.pl <cdsCGFF> <genomeFasta> <RPFcoverageArray> <outFilename>
 
@@ -70,25 +72,27 @@ AT1G01010.1     Chr1    3631    5899    3631    5899    ORF_2   4020    4555    
 
 Just for example, we may replace DB/target.model (genome coordinates of transcripts of coding mRNAs, lnc_RNAs, and ncRNAs) with a file of a specific subset, say, ncRNAs.
 
-	ubuntu@test:~$ java -classpath riboFMC/jar/rackj.jar misc.ModelCGFF -GFF3 DB/Araport11_GFF3_genes_transposons.201606.gff -O ncRNA -GRE gene ncRNA exon -IP true
-	ID attribute (-idAttr) not assigned, using default: ID
-	parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
-	program: ModelCGFF
-	GFF3 filename (-GFF3): DB/Araport11_GFF3_genes_transposons.201606.gff
-	ID attribute (-idAttr): ID
-	parent attribute list (-parentAttr)): [Parent, Derives_from]
-	gene-rna-exon feature triples (-GRE): [[gene, ncRNA, exon]]
-	intron preserving merged model (-IP)): true
-	representative list (-rep): null
-	output prefix (-O): ncRNA
+```
+ubuntu@test:~$ java -classpath riboFMC/jar/rackj.jar misc.ModelCGFF -GFF3 DB/Araport11_GFF3_genes_transposons.201606.gff -O ncRNA -GRE gene ncRNA exon -IP true
+ID attribute (-idAttr) not assigned, using default: ID
+parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
+program: ModelCGFF
+GFF3 filename (-GFF3): DB/Araport11_GFF3_genes_transposons.201606.gff
+ID attribute (-idAttr): ID
+parent attribute list (-parentAttr)): [Parent, Derives_from]
+gene-rna-exon feature triples (-GRE): [[gene, ncRNA, exon]]
+intron preserving merged model (-IP)): true
+representative list (-rep): null
+output prefix (-O): ncRNA
 
-	ubuntu@test:~$ cat ncRNA.model | perl -ne 'chomp; if($.==1){print "#GeneID\tchr\tstart\treadCnt\tCoverageArray\n"} if(/>/){ @t=split; $regionLen=$t[3]-$t[2]+1; @arr=(1) x $regionLen; print substr($t[0],1) . "\t$t[1]\t$t[2]\t1\t[" . join(", ",@arr) . "]\n" }' > ncRNA.dummy.geneCoverage
+ubuntu@test:~$ cat ncRNA.model | perl -ne 'chomp; if($.==1){print "#GeneID\tchr\tstart\treadCnt\tCoverageArray\n"} if(/>/){ @t=split; $regionLen=$t[3]-$t[2]+1; @arr=(1) x $regionLen; print substr($t[0],1) . "\t$t[1]\t$t[2]\t1\t[" . join(", ",@arr) . "]\n" }' > ncRNA.dummy.geneCoverage
 
-	ubuntu@test:~$ ./RPFpeptidePredict.pl ncRNA.model DB/TAIR10_chr_all.fas ncRNA.dummy.geneCoverage ncRNA.orf.tsv
+ubuntu@test:~$ ./cop/scripts/RPFpeptidePredict.pl ncRNA.model DB/TAIR10_chr_all.fas ncRNA.dummy.geneCoverage ncRNA.orf.tsv
 
-	ubuntu@test:~$ head -3 ncRNA.orf.tsv
-	#geneID chr     start   stop    RPF_start       RPF_stop        orfID   AA_start        AA_stop AA_seq
-	AT1G04425.1     Chr1    1194187 1196889 1194187 1196889 ORF_1   1194188 1194193 M*
-	AT1G04425.1     Chr1    1194187 1196889 1194187 1196889 ORF_2   1194194 1195450 METLKTLVSSCPSLFLHQIRRQNAANHKEYC*
+ubuntu@test:~$ head -3 ncRNA.orf.tsv
+#geneID chr     start   stop    RPF_start       RPF_stop        orfID   AA_start        AA_stop AA_seq
+AT1G04425.1     Chr1    1194187 1196889 1194187 1196889 ORF_1   1194188 1194193 M*
+AT1G04425.1     Chr1    1194187 1196889 1194187 1196889 ORF_2   1194194 1195450 METLKTLVSSCPSLFLHQIRRQNAANHKEYC*
+```
 
 It is rather reasonable to filter lines according to length of predicted AA sequence (last column).
