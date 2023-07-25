@@ -139,15 +139,7 @@ In other words, in some sense, `rice.RAP.hybridCgff` contains all exon coordinat
 
 ### Compute AS/isoform information of long reads, setup examples
 
-A few long reads were faked for two gene locus. Their alignments are saved in file `example_align.bam`.
-
-The first one got two long reads, one with exactly the same coordinates with the only gene model, and the other got one intron retained.
-![ReadASEvent_ex01](https://github.com/wdlingit/cop/blob/main/pic/ReadASEvent_ex01.png)
-
-The second one got two gene models, where `Os01t0103600-01` is the representative.
-![ReadASEvent_ex02](https://github.com/wdlingit/cop/blob/main/pic/ReadASEvent_ex02.png)
-
-Java program `special.ReadASEvent`s is for comparing isoforms in long reads and comparing them against representative gene models in the database.
+A few long reads were faked for two gene locus. Their alignments are saved in file `example_align.bam`. Java program `special.ReadASEvent`s is for comparing isoforms in long reads and comparing them against representative gene models in the database.
 ```
 ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar special.ReadASEvent -GFF3 merged.gff -GRE gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -GPC gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -rep rice.test.repMap -M SAM example_align.bam -O example_align
 ID attribute (-idAttr) not assigned, using default: ID
@@ -193,31 +185,7 @@ Option meanings:
 1. `-direction`: should the alignment in the same orientation as the hitting gene?
 1. `-junction`: use only junction information for deciding fitting gene models. Note that single exon genes got non junctions (introns).
 
-The output `.xls` file contains many columns. The following perl one-liner was used to list column headers and their 0-based indices. These indices would be important if we are going to do some filtering on the output tables.
-```
-ubuntu@ubuntu20:~$ head -1 example_align.xls | perl -ne 'chomp; @t=split(/\t/); for($i=0;$i<@t;$i++){ print "$i\t$t[$i]\n" }'
-0       #readID
-1       representative
-2       repLength
-3       measurement
-4       recall
-5       fitModels
-6       IR
-7       altD
-8       altA
-9       casseteE
-10      crypticI
-11      ES
-12      altTSE
-13      altTEE
-14      combination
-15      eventCnt
-16      headDist
-17      rearDist
-18      alignment2representative
-```
-
-Meaning of the columns:
+The output `.xls` file contains many columns. Meaning of the columns:
 
 0. readID: the read ID
 1. representative: representative model ID of the hitting gene
@@ -238,5 +206,16 @@ Meaning of the columns:
 1. headDist: relative position of read start to the hybrid representative start
 1. rearDist: relative position of read stop to the hybrid representative stop
 1. alignment2representative: the notation of the read alignment against the hybrid representative model
+
+In the example `example_align.bam`. We got two long reads for the first gene locus, one with exactly the same coordinates with the only gene model, and the other got one intron retained.
+![ReadASEvent_ex01](https://github.com/wdlingit/cop/blob/main/pic/ReadASEvent_ex01.png)
+
+The second gene locus got two gene models, where `Os01t0103600-01` is the representative.
+![ReadASEvent_ex02](https://github.com/wdlingit/cop/blob/main/pic/ReadASEvent_ex02.png)
+
+Accordingly, the output file [example_align.xls](https://github.com/wdlingit/cop/blob/main/pic/example_align.xls) has the following outputs:
+1. For the first gene locus, the exact matching read has alignment string `([1])-([2])-([3])-([4])-([5])-([6])-([7])-([8])-([9])-([10])-([11])-([12])`. It also has the gene model in the fitModels column
+2. For the first gene locus, the other read has alignment string `([1])-([2]=[3])-([4])-([5])-([6])-([7])-([8])-([9])-([10])-([11])-([12])` showing that the intron between exons 2 and 3 was retained. Under the IR column theere is a "2".
+3. For the second gene locus, 
 
 (not finished)
