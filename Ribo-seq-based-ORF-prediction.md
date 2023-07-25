@@ -54,17 +54,19 @@ Arrays in the dummy file would be filled with all 1's.
 
 ### ORF prediction
 
-With a .geneCoverage file and genome FASTA, I used to use RPFpeptidePredict.pl(to be uploaded) to do ORF prediction. This script looks for ATGs from upstream 130bps (about 4x4x4x2) to downstream 130bps of Ribo-seq evidenced regions (given by a .geneCoverage file), and reports predicted peptides from an ATG to its first stop codon.
+With a .geneCoverage file and genome FASTA, the script `RPFpeptidePredict.pl` in this repository can be used for ORF prediction. This script looks for ATGs from upstream 130bps (about 4x4x4x2) to downstream 130bps of regions evidenced by Ribo-seq (given by a .geneCoverage file), and reports predicted peptides from an ATG to its first stop codon.
 
-	ubuntu@test:~$ ./RPFpeptidePredict.pl
-	Usage: RPFpeptidePredict.pl <cdsCGFF> <genomeFasta> <RPFcoverageArray> <outFilename>
+```
+ubuntu@test:~$ ./cop/scripts/RPFpeptidePredict.pl
+Usage: RPFpeptidePredict.pl <cdsCGFF> <genomeFasta> <RPFcoverageArray> <outFilename>
 
-	ubuntu@test:~$ ./RPFpeptidePredict.pl DB/target.model DB/TAIR10_chr_all.fas target.dummy.geneCoverage predict.orf.tsv
+ubuntu@test:~$ ./cop/scripts/RPFpeptidePredict.pl DB/target.model DB/TAIR10_chr_all.fas target.dummy.geneCoverage predict.orf.tsv
 
-	ubuntu@test:~$ head -3 predict.orf.tsv
-	#geneID chr     start   stop    RPF_start       RPF_stop        orfID   AA_start        AA_stop AA_seq
-	AT1G01010.1     Chr1    3631    5899    3631    5899    ORF_1   3760    5630    MEDQVGFGFRPNDEELVGHYLRNKIEGNTSRDVEVAISEVNICSYDPWNLRFQSKYKSRDAMWYFFSRRENNKGNRQSRTTVSGKWKLTGESVEVKDQWGFCSEGFRGKIGHKRVLVFLDGRYPDKTKSDWVIHEFHYDLLPEHQRTYVICRLEYKGDDADILSAYAIDPTPAFVPNMTSSAGSVVNQSRQRNSGSYNTYSEYDSANHGQQFNENSNIMQQQPLQGSFNPLLEYDFANHGGQWLSDYIDLQQQVPYLAPYENESEMIWKHVIEENFEFLVDERTSMQQHYSDHRPKKPVSGVLPDDSSDTETGSMIFEDTSSSTDSVGSSDEPGHTRIDDIPSLNIIEPLHNYKAQEQPKQQSKEKVISSQKSECEWKMAEDSIKIPPSTNTVKQSWIVLENAQWNYLKNMIIGVLLFISVISWIILVG*
-	AT1G01010.1     Chr1    3631    5899    3631    5899    ORF_2   4020    4555    MLCGTSSLVEKTTKGIDRAGQRFLVNGSLPENLLRSRTSGDFVVRAFVVRLVIKGFWCSSMEDTLTKPNLIGLSTSSTTTSYQNIRGHMSSADLSTRVMMRTFYLLMQ*
+ubuntu@test:~$ head -3 predict.orf.tsv
+#geneID chr     start   stop    RPF_start       RPF_stop        orfID   AA_start        AA_stop AA_seq
+AT1G01010.1     Chr1    3631    5899    3631    5899    ORF_1   3760    5630    MEDQVGFGFRPNDEELVGHYLRNKIEGNTSRDVEVAISEVNICSYDPWNLRFQSKYKSRDAMWYFFSRRENNKGNRQSRTTVSGKWKLTGESVEVKDQWGFCSEGFRGKIGHKRVLVFLDGRYPDKTKSDWVIHEFHYDLLPEHQRTYVICRLEYKGDDADILSAYAIDPTPAFVPNMTSSAGSVVNQSRQRNSGSYNTYSEYDSANHGQQFNENSNIMQQQPLQGSFNPLLEYDFANHGGQWLSDYIDLQQQVPYLAPYENESEMIWKHVIEENFEFLVDERTSMQQHYSDHRPKKPVSGVLPDDSSDTETGSMIFEDTSSSTDSVGSSDEPGHTRIDDIPSLNIIEPLHNYKAQEQPKQQSKEKVISSQKSECEWKMAEDSIKIPPSTNTVKQSWIVLENAQWNYLKNMIIGVLLFISVISWIILVG*
+AT1G01010.1     Chr1    3631    5899    3631    5899    ORF_2   4020    4555    MLCGTSSLVEKTTKGIDRAGQRFLVNGSLPENLLRSRTSGDFVVRAFVVRLVIKGFWCSSMEDTLTKPNLIGLSTSSTTTSYQNIRGHMSSADLSTRVMMRTFYLLMQ*
+```
 
 Just for example, we may replace DB/target.model (genome coordinates of transcripts of coding mRNAs, lnc_RNAs, and ncRNAs) with a file of a specific subset, say, ncRNAs.
 
