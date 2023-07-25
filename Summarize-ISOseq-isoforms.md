@@ -215,15 +215,15 @@ The second gene locus got two gene models, where `Os01t0103600-01` is the repres
 
 Accordingly, the output file [example_align.xls](https://github.com/wdlingit/cop/blob/main/pic/example_align.xls) has the following outputs:
 1. For the first gene locus, the exact matching read has alignment string `([1])-([2])-([3])-([4])-([5])-([6])-([7])-([8])-([9])-([10])-([11])-([12])`. It also has the gene model in the fitModels column
-1. For the first gene locus, the other read has alignment string `([1])-([2]=[3])-([4])-([5])-([6])-([7])-([8])-([9])-([10])-([11])-([12])` showing that the intron between exons 2 and 3 was retained. Under the IR column theere is a "2".
-1. For the second gene locus, the first read's junction combination is not agreeing with any of the existing models so its fitModes column is empty. It has alignment string `(+50[1])-([2])-([3])-([3^1]+50)` because it expressed all exons of the two existing models with 50bp extensions at the two ends.
+1. For the first gene locus, the other read has alignment string `([1])-([2]=[3])-([4])-([5])-([6])-([7])-([8])-([9])-([10])-([11])-([12])` showing that the intron between exons 2 and 3 was retained. Under the IR column there is a "2".
+1. For the second gene locus, the first read's junction combination is not agreeing with any of the existing models so its fitModels column is empty. It has alignment string `(+50[1])-([2])-([3])-([3^1]+50)` because it expressed all exons of the two existing models with 50bp extensions at the two ends.
 1. For the second gene locus, the second read is very similar with the first read and its alignment string is `(+50[1])-([2])-([3])-([3^1])`.
 1. For the second gene locus, the third read is actually the model Os01t0103600-02. Its alignment string is `(-642[1])-([2])-([3]-2262)-([3^1])`, meaning 2262bp shrink of exon 3 (compared to the representative) and expression of exon `3^1`. fitModels listed Os01t0103600-02.
 1. For the second gene locus, the last read is actually the representative Os01t0103600-01. So we have alignment string `([1])-([2])-([3])-[3^1]` and Os01t0103600-01 listed in fitModels.
 
 ### Compute AS/isoform information of long reads, real examples
 
-Some special care regarding insertions and deletions should be paid to real PacBio ISOseq reads and nanopore DRS reads. The following perl one-liner make simple statistics on insertion/deleteion sizes inside the BAM file provided by a local PacBio service company.
+Some special care regarding insertions and deletions should be paid to real PacBio ISOseq reads and nanopore DRS reads. The following perl one-liner make simple statistics on insertion/deletion sizes inside the BAM file provided by a local PacBio service company.
 
 ```
 ubuntu@ubuntu20:~$ samtools view sampleA.bam | perl -ne '@t=split; while($t[5]=~/(\d+)[I|D]/g){ $hash{$1}++ } if(eof){ for $x (sort {$a<=>$b} keys %hash){ print "$x\t$hash{$x}\n" } }' | head -30
@@ -259,7 +259,7 @@ ubuntu@ubuntu20:~$ samtools view sampleA.bam | perl -ne '@t=split; while($t[5]=~
 30      558
 ```
 
-It is observed that many insertions/deletions shorter than 10bps and they can be considered as noises. Accordingly, setting `-J 10` or `-J 20` is reasonable when running `special.ReadASEvent`. Lowering `-ID` to 0.7 or even 0.3 is also reasonable in case that some adapters could be still in the reads.
+It is observed that many insertions/deletions shorter than 10bps and they can be considered as noises. Accordingly, setting `-J 10` or `-J 20` is reasonable when running `special.ReadASEvent`. Lowering `-ID` to 0.7 or even 0.3 is also reasonable in case that some adapters or noises could be still in the reads.
 
 ```
 ubuntu@ubuntu20:~$ ls sample*.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar special.ReadASEvent -GFF3 merged.gff -GRE gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -GPC gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -rep rice.test.repMap -J 20 -ID 0.7 -direction true -junction false -M SAM $_ -O $1"; print "\nCMD: $cmd\n"; #system $cmd'
@@ -268,7 +268,7 @@ CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1
 
 CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar special.ReadASEvent -GFF3 merged.gff -GRE gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -GPC gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -rep rice.test.repMap -J 20 -ID 0.7 -direction true -junction false -M SAM sampleB.bam -O sampleB
 ```
-(of course that we remove the sharp mark for actual running the commands)
+(of course we remove the sharp mark for actual running the commands)
 
 The real datasets give us up to millions of reads so the output .xls file would be large.
 
