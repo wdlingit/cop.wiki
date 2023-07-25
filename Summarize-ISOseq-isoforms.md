@@ -135,7 +135,7 @@ In so doing, we will have a `rice.RAP.hybridCgff`. This file would contain the f
 188455  188586  3
 ```
 
-In other words, in some sense, `rice.RAP.hybridCgff` contains all exon coordinates of all genes in the database. We used to call these synthesized gene models as _hybrid representative models_ because they are hybrids of representatives and non-representatives. This file will will not be used in the following commands but it can help us to understand the coordinates.
+In other words, in some sense, `rice.RAP.hybridCgff` contains all exon coordinates of all genes in the database. We used to call these synthesized gene models as _hybrid representative models_ because they are hybrids of representatives and non-representatives. This file will not be used in the following commands but it can help us to understand the coordinates.
 
 ### Compute AS/isoform information of long reads, setup examples
 
