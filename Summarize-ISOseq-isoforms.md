@@ -215,7 +215,12 @@ The second gene locus got two gene models, where `Os01t0103600-01` is the repres
 
 Accordingly, the output file [example_align.xls](https://github.com/wdlingit/cop/blob/main/pic/example_align.xls) has the following outputs:
 1. For the first gene locus, the exact matching read has alignment string `([1])-([2])-([3])-([4])-([5])-([6])-([7])-([8])-([9])-([10])-([11])-([12])`. It also has the gene model in the fitModels column
-2. For the first gene locus, the other read has alignment string `([1])-([2]=[3])-([4])-([5])-([6])-([7])-([8])-([9])-([10])-([11])-([12])` showing that the intron between exons 2 and 3 was retained. Under the IR column theere is a "2".
-3. For the second gene locus, 
+1. For the first gene locus, the other read has alignment string `([1])-([2]=[3])-([4])-([5])-([6])-([7])-([8])-([9])-([10])-([11])-([12])` showing that the intron between exons 2 and 3 was retained. Under the IR column theere is a "2".
+1. For the second gene locus, the first read's junction combination is not agreeing with any of the existing models so its fitModes column is empty. It has alignment string `(+50[1])-([2])-([3])-([3^1]+50)` because it expressed all exons of the two existing models with 50bp extensions at the two ends.
+1. For the second gene locus, the second read is very similar with the first read and its alignment string is `(+50[1])-([2])-([3])-([3^1])`.
+1. For the second gene locus, the third read is actually the model Os01t0103600-02. Its alignment string is `(-642[1])-([2])-([3]-2262)-([3^1])`, meaning 2262bp shrink of exon 3 (compared to the representative) and expression of exon `3^1`. fitModels listed Os01t0103600-02.
+1. For the second gene locus, the last read is actually the representative Os01t0103600-01. So we have alignment string `([1])-([2])-([3])-[3^1]` and Os01t0103600-01 listed in fitModels.
+
+### Compute AS/isoform information of long reads, real examples
 
 (not finished)
