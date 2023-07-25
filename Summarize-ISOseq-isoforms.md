@@ -135,7 +135,7 @@ In so doing, we will have a `rice.RAP.hybridCgff`. This file would contain the f
 188455  188586  3
 ```
 
-In other words, in some sense, `rice.RAP.hybridCgff` contains all exon coordinates of all genes in the database. This file will will not be used in the following commands but it can help us to understand the coordinates.
+In other words, in some sense, `rice.RAP.hybridCgff` contains all exon coordinates of all genes in the database. We used to call these synthesized gene models as _hybrid representative models_ because they are hybrids of representatives and non-representatives. This file will will not be used in the following commands but it can help us to understand the coordinates.
 
 ### Compute AS/isoform information of long reads, setup examples
 
@@ -222,23 +222,21 @@ Meaning of the columns:
 0. readID: the read ID
 1. representative: representative model ID of the hitting gene
 1. repLength: length of the representative model
-1. measurement: _precision_ of the read alignment against the representative model, i.e., number of overlapping bases between the alignment and the model divided by the alignment length
-1. recall: _recall_ of the read alignment against the representative model, i.e., number of overlapping bases between the alignment and the model divided by the model length
+1. measurement: _precision_ of the read alignment against the hybrid representative model, i.e., number of overlapping bases between the alignment and the model divided by the alignment length
+1. recall: _recall_ of the read alignment against the hybrid representative model, i.e., number of overlapping bases between the alignment and the model divided by the model length
 1. fitModels: a list of gene models of the hitting genes, where the gene models have no junctions disagreeing the alignment
-1. IR: a list of introns (marked as its preceding exon) been retained
+1. IR: a list of introns been retained, marked as preceding exons
 1. altD: a list of exons expressed with alternative donor
 1. altA: a list of exons expressed with alternative accepter
-1. casseteE: 
-1. crypticI
-1. ES
-1. altTSE
-1. altTEE
-1. combination
-1. eventCnt
-1. headDist
-1. rearDist
-1. alignment2representative
-
-All alternative splicing (AS) events were identified based on TAIR10 representative gene models plus additional exons from non-representative gene models. Introns fully subsumed by the neighbor exons were labeled as intron retained (IR) events. Overlapping exons that differed at their splice junctions were considered as alternative splicing donor or acceptor change events (AltD or AltA), respectively. Exons absent in its representative isoform were considered as exon skipping (ES) events. Finally, splicing events within the representative exon or intron were labeled as cryptic intron (CI) or cryptic exon (CE) events.
+1. casseteE: a list of expressed cassette exons (exons inside introns), taking the hybrid representative as the reference, marked as preceding exons
+1. crypticI: a list of expressed cryptic introns (introns inside exons), taking the hybrid representative as the reference, marked as located exons
+1. ES: a list of skipped exons
+1. altTSE: alternative transcription start exon, compared the representative model. The answer could be in two forms: +/-N for N more/less expressed exon compared to the representative, or the staring exon notation in the hybrid representative model
+1. altTEE: alternative transcription end exon. The answer is similar with that of altTSE.
+1. combination: a combination string of the above alternative splicing events
+1. eventCnt: alternative splicing event count
+1. headDist: relative position of read start to the hybrid representative start
+1. rearDist: relative position of read stop to the hybrid representative stop
+1. alignment2representative: the notation of the read alignment against the hybrid representative model
 
 (not finished)
