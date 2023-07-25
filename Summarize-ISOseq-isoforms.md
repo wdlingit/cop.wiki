@@ -297,6 +297,9 @@ The `isoformSummary.pl` from this repository can be used for counting reads of t
 ```
 ubuntu@ubuntu20:~$ git https://github.com/wdlingit/cop.git
 
+ubuntu@ubuntu20:~$ ./cop/scripts/isoformSummary.pl
+isoformSummary.pl [<alias> <filename>]+
+
 ubuntu@ubuntu20:~$ ./cop/scripts/isoformSummary.pl sampleA sampleA.sel.xls sampleB sampleB.sel.xls > summary.xls
 
 ubuntu@ubuntu20:~$ wc -l summary.xls
