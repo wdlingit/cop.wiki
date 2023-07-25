@@ -223,4 +223,54 @@ Accordingly, the output file [example_align.xls](https://github.com/wdlingit/cop
 
 ### Compute AS/isoform information of long reads, real examples
 
+Some special care regarding insertions and deletions should be paid to real PacBio ISOseq reads and nanopore DRS reads. The following perl one-liner make simple statistics on insertion/deleteion sizes inside the BAM file provided by a local PacBio service company.
+
+```
+ubuntu@ubuntu20:~$ samtools view sampleA.bam | perl -ne '@t=split; while($t[5]=~/(\d+)[I|D]/g){ $hash{$1}++ } if(eof){ for $x (sort {$a<=>$b} keys %hash){ print "$x\t$hash{$x}\n" } }' | head -30
+1       10030206
+2       1464022
+3       442603
+4       173860
+5       85722
+6       56669
+7       30839
+8       24067
+9       16149
+10      10090
+11      7487
+12      6489
+13      4631
+14      4195
+15      4039
+16      2873
+17      2155
+18      1860
+19      1574
+20      1292
+21      1369
+22      1157
+23      960
+24      1086
+25      775
+26      714
+27      752
+28      635
+29      4201
+30      558
+```
+
+It is observed that many insertions/deletions shorter than 10bps and they can be considered as noises. Accordingly, setting `-J 10` or `-J 20` is reasonable when running `special.ReadASEvent`. Also, lowering `-ID` to 0.7 or even 0.3 is reasonable in case that some adapters could be still in the reads.
+
+```
+ubuntu@ubuntu20:~$ ls sample*.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar special.ReadASEvent -GFF3 merged.gff -GRE gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -GPC gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -rep rice.test.repMap -J 20 -ID 0.7 -direction true -junction false -M SAM $_ -O $1"; print "\nCMD: $cmd\n"; #system $cmd'
+
+CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar special.ReadASEvent -GFF3 merged.gff -GRE gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -GPC gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -rep rice.test.repMap -J 20 -ID 0.7 -direction true -junction false -M SAM sampleA.bam -O sampleA
+
+CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar special.ReadASEvent -GFF3 merged.gff -GRE gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -GPC gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -rep rice.test.repMap -J 20 -ID 0.7 -direction true -junction false -M SAM sampleB.bam -O sampleB
+```
+(of course that we remove the sharp mark for actual running the commands)
+
+
+
+
 (not finished)
