@@ -193,7 +193,7 @@ Option meanings:
 1. `-direction`: should the alignment in the same orientation as the hitting gene?
 1. `-junction`: use only junction information for deciding fitting gene models. Note that single exon genes got non junctions (introns).
 
-The output `.xls` file contains many columns.
+The output `.xls` file contains many columns. The following perl one-liner was used to list column headers and their 0-based indices. These indices would be important if we are going to do some filtering on the output tables.
 ```
 ubuntu@ubuntu20:~$ head -1 example_align.xls | perl -ne 'chomp; @t=split(/\t/); for($i=0;$i<@t;$i++){ print "$i\t$t[$i]\n" }'
 0       #readID
@@ -216,6 +216,28 @@ ubuntu@ubuntu20:~$ head -1 example_align.xls | perl -ne 'chomp; @t=split(/\t/); 
 17      rearDist
 18      alignment2representative
 ```
+
+Meaning of the columns:
+
+0. readID: the read ID
+1. representative: representative model ID of the hitting gene
+1. repLength: length of the representative model
+1. measurement: _precision_ of the read alignment against the representative model, i.e., number of overlapping bases between the alignment and the model divided by the alignment length
+1. recall: _recall_ of the read alignment against the representative model, i.e., number of overlapping bases between the alignment and the model divided by the model length
+1. fitModels: a list of gene models of the hitting genes, where the gene models have no junctions disagreeing the alignment
+1. IR: a list of introns (marked as its preceding exon) been retained
+1. altD: a list of exons expressed with alternative donor
+1. altA: a list of exons expressed with alternative accepter
+1. casseteE: 
+1. crypticI
+1. ES
+1. altTSE
+1. altTEE
+1. combination
+1. eventCnt
+1. headDist
+1. rearDist
+1. alignment2representative
 
 All alternative splicing (AS) events were identified based on TAIR10 representative gene models plus additional exons from non-representative gene models. Introns fully subsumed by the neighbor exons were labeled as intron retained (IR) events. Overlapping exons that differed at their splice junctions were considered as alternative splicing donor or acceptor change events (AltD or AltA), respectively. Exons absent in its representative isoform were considered as exon skipping (ES) events. Finally, splicing events within the representative exon or intron were labeled as cryptic intron (CI) or cryptic exon (CE) events.
 
