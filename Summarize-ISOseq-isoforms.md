@@ -259,7 +259,7 @@ ubuntu@ubuntu20:~$ samtools view sampleA.bam | perl -ne '@t=split; while($t[5]=~
 30      558
 ```
 
-It is observed that many insertions/deletions shorter than 10bps and they can be considered as noises. Accordingly, setting `-J 10` or `-J 20` is reasonable when running `special.ReadASEvent`. Also, lowering `-ID` to 0.7 or even 0.3 is reasonable in case that some adapters could be still in the reads.
+It is observed that many insertions/deletions shorter than 10bps and they can be considered as noises. Accordingly, setting `-J 10` or `-J 20` is reasonable when running `special.ReadASEvent`. Lowering `-ID` to 0.7 or even 0.3 is also reasonable in case that some adapters could be still in the reads.
 
 ```
 ubuntu@ubuntu20:~$ ls sample*.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar special.ReadASEvent -GFF3 merged.gff -GRE gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -GPC gene mRNA exon:CDS:five_prime_UTR:three_prime_UTR -rep rice.test.repMap -J 20 -ID 0.7 -direction true -junction false -M SAM $_ -O $1"; print "\nCMD: $cmd\n"; #system $cmd'
@@ -270,7 +270,63 @@ CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1
 ```
 (of course that we remove the sharp mark for actual running the commands)
 
+The real datasets give us up to millions of reads so the output .xls file would be large.
 
+```
+ubuntu@ubuntu20:~$ wc -l sample*.xls
+  1208647 sampleA.xls
+  1047889 sampleB.xls
+  2256536 total
+```
 
+It is reasonable to do some filtering based on the output measurements of precision and recall. For example, the following perl one-liner saves records with recall>=0.8 (`$t[4]>=0.8`) to .sel.xls files.
 
-(not finished)
+```
+ubuntu@ubuntu20:~$ ls sample*.xls | perl -ne 'chomp; /(.+?)\./; print "!!!FILE: $1\n"; system "cat $_"' | perl -ne 'if(/^!!!FILE: (\S+)/){ open(FILE,">$1.sel.xls") }else{ @t=split(/\t/); print FILE if $t[4]>=0.8 || /^#/ }'
+
+ubuntu@ubuntu20:~$ wc -l sample*.xls
+   994209 sampleA.sel.xls
+  1208647 sampleA.xls
+   936972 sampleB.sel.xls
+  1047889 sampleB.xls
+  4187717 total
+```
+
+The `isoformSummary.pl` from this repository can be used for counting reads of the same isoforms, as well as merged thus-made data from multiple samples.
+
+```
+ubuntu@ubuntu20:~$ git https://github.com/wdlingit/cop.git
+
+ubuntu@ubuntu20:~$ ./cop/scripts/isoformSummary.pl sampleA sampleA.sel.xls sampleB sampleB.sel.xls > summary.xls
+
+ubuntu@ubuntu20:~$ wc -l summary.xls
+129168 summary.xls
+```
+
+The `isoformSummary.pl` script simply does two things:
+1. Collect alignment strings in source tables (made by `special.ReadASEvent`) of the same isoforms. For example, two long reads hitting the same gene locus with alignment strings `(+50[1])-([2])-([3])-([3^1])` and `(+50[1])-([2])-([3])-([3^1]+50)` are considered from the same isoform.
+1. Collect read counts of isoforms from source tables and summarize them into the output.
+
+So the headers of `summary.xls` are
+```
+ubuntu@ubuntu20:~$ head -1 summary.xls | perl -ne 'chomp; @t=split(/\t/); for($i=0;$i<@t;$i++){ print "$i\t$t[$i]\n" }'
+0       #representative
+1       repLength
+2       measurement
+3       recall
+4       fitModels
+5       IR
+6       altD
+7       altA
+8       casseteE
+9       crypticI
+10      ES
+11      altTSE
+12      altTEE
+13      combination
+14      eventCnt
+15      alignment2representative
+16      sampleA
+17      sampleB
+```
+where the last two columns are read counts from sampleA and sampleB.
