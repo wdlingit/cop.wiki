@@ -183,7 +183,7 @@ Option meanings:
 1. `-min`: minimum size of containment or intersection
 1. `-ALL`: need all read alignment block satisfying the above hitting criteria?
 1. `-direction`: should the alignment in the same orientation as the hitting gene?
-1. `-junction`: use only junction information for deciding fitting gene models. Note that single exon genes got non junctions (introns).
+1. `-junction`: use only junction information for deciding fitting gene models. Note that single exon genes got no junctions (introns).
 
 The output `.xls` file contains many columns. Meaning of the columns:
 
