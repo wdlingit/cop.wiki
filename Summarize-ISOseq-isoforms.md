@@ -223,7 +223,7 @@ Accordingly, the output file [example_align.xls](https://github.com/wdlingit/cop
 
 ### Compute AS/isoform information of long reads, real examples
 
-Some special care regarding insertions and deletions should be paid to real PacBio ISOseq reads and nanopore DRS reads. The following perl one-liner make simple statistics on insertion/deletion sizes inside the BAM file provided by a local PacBio service company.
+Some special care regarding insertions and deletions should be paid to real PacBio ISOseq reads and nanopore DRS reads. The following perl one-liner makes simple statistics on insertion/deletion sizes inside the BAM file provided by a local PacBio service company.
 
 ```
 ubuntu@ubuntu20:~$ samtools view sampleA.bam | perl -ne '@t=split; while($t[5]=~/(\d+)[I|D]/g){ $hash{$1}++ } if(eof){ for $x (sort {$a<=>$b} keys %hash){ print "$x\t$hash{$x}\n" } }' | head -30
