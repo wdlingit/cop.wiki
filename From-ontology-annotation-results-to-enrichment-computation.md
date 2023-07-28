@@ -96,7 +96,7 @@ The first command is to skip the first line and extract column 27 as avoiding no
 
 (You may consider this part as a self-advertisement)
 
-As we mentioned to transferring information into GMT format, we are not going to do this for the GO part because would rather like to honor the _true path rule_. To do that, we build a GOBU tree and do corresponding GO computation using [GOBU](https://gobu.sourceforge.io/).
+As we mentioned to transfer information into GMT format, we are not going to do this for the GO part because I would like to honor the _true path rule_ (geneX is associated with GO_A AND GO_A `is_a` child of GO_B => geneX is associated with GO_B). To do that, we build a GOBU tree and do corresponding GO computation using [GOBU](https://gobu.sourceforge.io/).
 
 Download the software and extract it.
 ```
