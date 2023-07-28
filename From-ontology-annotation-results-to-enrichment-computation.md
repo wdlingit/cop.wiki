@@ -160,6 +160,19 @@ OBO filename (-OBO): data/gene_ontology.1_2.obo
 
 ### Transferring the gene-KEGG ID entries into a GMT file
 
-Recall that there is a 
+Recall that there is a description in the [GMT](https://docs.gsea-msigdb.org/#GSEA/Data_Formats/#gmt-gene-matrix-transposed-file-format-gmt) format. We applied the KEGG REST API for getting names of KEGG IDs.
+
+```
+ubuntu@ubuntu20:~$ cat myKO.txt | perl -ne 'chomp; @t=split; $hash{$t[1]}=1; if(eof){ for $x (sort keys %hash){ print "$x\n"} }' | perl -ne 'chomp; $restURL="https://rest.kegg.jp/get/$_"; $cmd="wget -q -O /dev/stdout $restURL"; $msg=`$cmd`; $name=""; if($msg=~/^NAME\s+(.+)$/m){ $name="$1" } print "$_\t$name\n";' > KO.names
+```
+
+The first piped perl one-liner is to output a non-redundant list of KEGG IDs for query because every calling of the KEGG REST API takes a few seconds. The second piped perl one-liner is to use `wget` to access the API and extract `NAME` from the output. In this practice, a number of KEGG IDs were found without API output and there were found not in the database. This might be due to the inconsistence between annotation database and the KEGG database.
+
+The next command collect gene IDs with the same KEGG IDs into lists, and then output lines of KEGG ID, KEGG NAME, and gene IDs (the [GMT](https://docs.gsea-msigdb.org/#GSEA/Data_Formats/#gmt-gene-matrix-transposed-file-format-gmt) format).
+```
+ubuntu@ubuntu20:~$ cat myKO.txt | perl -ne 'if($.==1){ open(FILE,"<KO.names"); while($line=<FILE>){ chomp $line; @s=split(/\t/,$line); $defHash{$s[0]}=$s[1]; } close FILE } chomp; @t=split(/\t/); $hash{$t[1]}{$t[0]}=1; if(eof){ for $set (sort keys %hash){ @arr=keys %{$hash{$set}}; print "$set\t$defHash{$set}\t".join("\t",@arr)."\n" if length($defHash{$set})>0 } }' > KO.gmt
+```
+
+This file can be used as a database file for [GSEA](https://www.gsea-msigdb.org/gsea/).
 
 (not finished)
