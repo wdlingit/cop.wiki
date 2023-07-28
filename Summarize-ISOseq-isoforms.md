@@ -270,7 +270,7 @@ CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1
 ```
 (of course we remove the sharp mark for actual running the commands)
 
-The real datasets give us up to millions of reads so the output .xls file would be large.
+The real datasets give us up to millions of reads so the output .xls files would be large.
 
 ```
 ubuntu@ubuntu20:~$ wc -l sample*.xls
