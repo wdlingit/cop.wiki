@@ -1,6 +1,6 @@
 Based on a whole genome functional annotation table, it would be great to extract ontological information into files in [GMT](https://docs.gsea-msigdb.org/#GSEA/Data_Formats/#gmt-gene-matrix-transposed-file-format-gmt) for [GSEA](https://www.gsea-msigdb.org/gsea/). This would be helpful for doing downstream analysis like GSEA or ontology enrichment.
 
-### From functional annotation tables to GMT files
+### From functional annotation tables to gene-ontologyID entries
 
 Assuming that we have a table made by using [Trinotate](https://github.com/Trinotate/Trinotate/wiki) that is with many columns of different kinds of annotation.
 
@@ -105,11 +105,15 @@ ubuntu@ubuntu20:~$ wget https://downloads.sourceforge.net/project/gobu/20230301/
 ubuntu@ubuntu20:~$ unzip gobu20230301.zip
 ```
 
+The first step to build the GOBU tree is to build a _backbone_ (myTree) and prepare _leaves_ (myGO) for attaching them to the backbone.
 ```
 ubuntu@ubuntu20:~$ cat myTrinotate.tsv | perl -ne 'next if $.==1; @t=split; print "reference\tRP:$t[0]\n"' > myTree.0.m
 
 ubuntu@ubuntu20:~$ cat myGO.txt | perl -ne 'chomp; @t=split(/\t/); print "RP:$t[0]\t$t[1]\n"' > myGO.m
+```
 
+The GOBU java commands need to be run in the install(extracted) directory. The first command is to transfer the tab-delimited file (`myTree.0.m`) into a tree file.
+```
 ubuntu@ubuntu20:~$ cd gobu/
 
 ubuntu@ubuntu20:~/gobu$ java -classpath gobu.jar bio301.goutil.gobu.data.TreeFileMaker -I ../myTree.0.m -O ../myTree.0.tree -OBO data/gene_ontology.1_2.obo
@@ -117,7 +121,10 @@ program: TreeFileMaker
 input filename (-I): ../myTree.0.m
 output filename (-O): ../myTree.0.tree
 OBO filename (-OBO): data/gene_ontology.1_2.obo
+```
 
+The second command is to attach the GO annotation leaves to the tree.
+```
 ubuntu@ubuntu20:~/gobu$ java -classpath gobu.jar bio301.goutil.gobu.data.AddAnnotation -I ../myTree.0.tree -S ../myGO.m -O ../myTree.1.tree -OBO data/gene_ontology.1_2.obo
 program: AddAnnotation
 input filename (-I): ../myTree.0.tree
@@ -125,7 +132,10 @@ subtree filename (-S): ../myGO.m
 output filename (-O): ../myTree.1.tree
 OBO filename (-OBO): data/gene_ontology.1_2.obo
 coverage check (-C): false
+```
 
+This last step is optional. This is to sort the GO annotation items in user data to follow their actual order in the GO hierarchy. Sorting them would make it rather comfortable when browsing the GOBU tree in the GOBU program. The program would report GOIDs (in numbers) that were not found in the GO OBO file. This would be due to the inconsistency between GO annotation database and GO vocabulary database. As we have 36198 GO associations in this case, the number of missing GOIDs is small and acceptable.
+```
 ubuntu@ubuntu20:~/gobu$ java -classpath gobu.jar bio301.goutil.gobu.data.TreeSorter -I ../myTree.1.tree -O ../myTree.sorted.tree -OBO data/gene_ontology.1_2.obo
 program: TreeSorter
 input filename (-I): ../myTree.1.tree
@@ -148,8 +158,8 @@ OBO filename (-OBO): data/gene_ontology.1_2.obo
 453 not in GO tree, its parent: Dongsha4_14320
 ```
 
-### Transferring the gene-KEGG ID entries into GMT format
+### Transferring the gene-KEGG ID entries into a GMT file
 
-
+Recall that there is a 
 
 (not finished)
