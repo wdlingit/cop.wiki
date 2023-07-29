@@ -312,8 +312,7 @@ The first execution of `genOntoHeatmapData.pl` is for generating heatmap matrix 
 
 The second execution of `genOntoHeatmapData.pl` is for KEGG enrichment results, where the 8th column (right tailed fisher exact test p-value) is for the p-values to be visualized. Option `-term 1,2` is to specify the combination of `KEGG ID_KEGG NAME` as row names in the matrix data.
 
-By standardizing the enrichment results from different annotation categories in to the same heatmap matrix data, the R script `heatmap.R` can be used to draw the heatmaps. To use it, make sure R is available with R packages `pheatmap` and `RColorBrewer` installed.
-
+By standardizing the enrichment results from different annotation categories in to the same heatmap matrix data, the R script `heatmap.R` can be used to draw the heatmaps. To use it, make sure R is available with R packages `pheatmap` and `RColorBrewer` installed. It is strongly suggested to modify the command inside `heatmap.R` to fit your needs.
 ```
 ubuntu@ubuntu20:~$ mkdir Heatmap
 
@@ -325,6 +324,10 @@ CMD: Rscript cop/scripts/heatmap.R heatmap.ko.txt Heatmap/heatmap.ko.png
 ```
 (remove the sharp mark for executing the commands)
 
+The following two pictures are the two heatmaps. It can be observed that some ontology terms are mostly enriched in different DEG lists. This somehow tell us functional enrichment in different scales. Controlling the gene lists by parameters like fold-changes and/or regulation direction would surely give us other perspectives.
+
+![GO heatmap](https://github.com/wdlingit/cop/blob/main/pic/OAEC_example01.png)
+![KEGG heatmap](https://github.com/wdlingit/cop/blob/main/pic/OAEC_example02.png)
 
 ### AAA
 
