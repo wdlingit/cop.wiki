@@ -180,6 +180,19 @@ This file can be used as a database file for [GSEA](https://www.gsea-msigdb.org/
 Given that we have a file `DEG.tsv` for differential comparison results and we are not sure which p-value threshold would be appropriate. In this case, generate a few DEG lists based on different thresholds and investigate their enrichment results would be helpful.
 
 ```
+ubuntu@ubuntu20:~$ head -1 DEG.tsv | perl -ne 'chomp; @t=split(/\t/); for($i=0;$i<@t;$i++){ print "$i\t$t[$i]\n" }'
+0       #geneID
+1       Length
+2       ctrl_rep1
+3       ctrl_rep2
+4       trt_rep1
+5       trt_rep2
+6       weightedMultiRatio
+7       T-TEST
+8       adjP
+9       regulation
+10      logFC
+
 ubuntu@ubuntu20:~$ mkdir Lists
 
 ubuntu@ubuntu20:~$ ls DEG.tsv | perl -ne 'chomp; /(.+)\./; print "!!!FILE: $1\n"; system "cat $_"; print "!!!END\n"' | perl -ne 'chomp; if(/^!!!FILE: (\S+)/){ $f=$1; %pHash=(); }elsif(/^#/){}elsif(/^!!!END/){ for $pTh (0.05,0.01,0.005,0.001){ open(FILE,">Lists/$f.$pTh.list"); for $g (sort keys %pHash){ print FILE "$g\n" if $pHash{$g}[0]<=$pTh } close FILE; } }else{ @t=split(/\t/); push @{$pHash{$t[0]}},$t[7] if (length($t[0])>0) && (abs($t[10])>=1) }'
