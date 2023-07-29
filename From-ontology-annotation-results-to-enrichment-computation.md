@@ -51,16 +51,16 @@ Suppose that we would like to extract GO annotations (columns 12,13,14 and 23) a
 ubuntu@ubuntu20:~$ cat myTrinotate.tsv | perl -ne 'chomp; @t=split(/\t/); print "$t[0]\t".join("\t",@t[12..14,23])."\n"' | perl -ne 'chomp; @t=split(/\t/); $id=shift @t; for $x (@t){ while($x=~/(GO:\d{7})/g){ print "$id\t$1\n" } }' > myGO.txt
 
 ubuntu@ubuntu20:~$ head myGO.txt
-Dongsha4_18805  GO:0016779
-Dongsha4_18770  GO:0003677
-Dongsha4_18770  GO:0006310
-Dongsha4_18770  GO:0015074
-Dongsha4_18750  GO:0005524
-Dongsha4_18750  GO:0003677
-Dongsha4_18750  GO:0009035
-Dongsha4_18750  GO:0009307
-Dongsha4_18750  GO:0005524
-Dongsha4_18750  GO:0003677
+Species_18805  GO:0016779
+Species_18770  GO:0003677
+Species_18770  GO:0006310
+Species_18770  GO:0015074
+Species_18750  GO:0005524
+Species_18750  GO:0003677
+Species_18750  GO:0009035
+Species_18750  GO:0009307
+Species_18750  GO:0005524
+Species_18750  GO:0003677
 
 ubuntu@ubuntu20:~$ cat myGO.txt | perl -ne '@t=split; $hash{$t[0]}=1; if(eof){ $cnt=keys %hash; print "$cnt\n" }'
 2277
@@ -75,30 +75,30 @@ ubuntu@ubuntu20:~$ cat myTrinotate.tsv | perl -ne 'next if $.==1; chomp; @t=spli
 ubuntu@ubuntu20:~$ cat myTrinotate.tsv | perl -ne 'next if $.==1; chomp; @t=split(/\t/); print "$t[0]\t$t[27]\n" if $t[27] ne "."' | perl -ne 'chomp; @t=split(/\t/); @s=split(/,/,$t[1]); for $x (@s){ print "$t[0]\t$x\n" }' >> myKO.txt
 
 ubuntu@ubuntu20:~$ head myKO.txt
-Dongsha4_18635  map00230
-Dongsha4_18635  map00240
-Dongsha4_18635  map01100
-Dongsha4_18635  map03030
-Dongsha4_18635  map03410
-Dongsha4_18635  map03420
-Dongsha4_18635  map03440
-Dongsha4_18705  map00230
-Dongsha4_18705  map00240
-Dongsha4_18705  map01100
+Species_18635  map00230
+Species_18635  map00240
+Species_18635  map01100
+Species_18635  map03030
+Species_18635  map03410
+Species_18635  map03420
+Species_18635  map03440
+Species_18705  map00230
+Species_18705  map00240
+Species_18705  map01100
 
 ubuntu@ubuntu20:~$ cat myKO.txt | perl -ne '@t=split; $hash{$t[0]}=1; if(eof){ $cnt=keys %hash; print "$cnt\n" }'
 1106
 ```
 
-The first command is to skip the first line and extract column 27 as avoiding no data (`.`). KEGG IDs in this column that started with `k` were found to be duplicated with those started with `map` so only those entries with mapXXXX were outputted (`if $x=~/^map/`). The second command is to skip the first line and extract column 28 as avoiding no data (`.`). Note that the output was appended (`>>`) to the previous output file.
+The first command is to skip the first line and extract column 26 as avoiding no data (`.`). KEGG IDs in this column that started with `k` were found to be duplicated with those started with `map` so only those entries with map12345 were outputted (`if $x=~/^map/`). The second command is to skip the first line and extract column 27 as avoiding no data (`.`). Note that the output was appended (`>>`) to the previous output file.
 
-### Transferring the gene-GOID entries into a GOBU tree
+### Transfer the gene-GOID entries into a GOBU tree
 
 (You may consider this part as a self-advertisement)
 
 As we mentioned to transfer information into GMT format, we are not going to do this for the GO part because I would like to honor the _true path rule_ (geneX is associated with GO_A AND GO_A `is_a` child of GO_B => geneX is associated with GO_B). To do that, we build a GOBU tree and do corresponding GO computation using [GOBU](https://gobu.sourceforge.io/).
 
-Download the software and extract it.
+Download the software and extract it. Make sure that java 8 or above is available.
 ```
 ubuntu@ubuntu20:~$ wget https://downloads.sourceforge.net/project/gobu/20230301/gobu20230301.zip
 
@@ -134,7 +134,7 @@ OBO filename (-OBO): data/gene_ontology.1_2.obo
 coverage check (-C): false
 ```
 
-This last step is optional. This is to sort the GO annotation items in user data to follow their actual order in the GO hierarchy. Sorting them would make it rather comfortable when browsing the GOBU tree in the GOBU program. The program would report GOIDs (in numbers) that were not found in the GO OBO file. This would be due to the inconsistency between the annotation database and the GO vocabulary database. As we have 36198 GO associations in this case, the number of missing GOIDs is relatively small and acceptable.
+This last GOBU command is optional. This is to sort the GO annotation items in user data to follow their actual order in the GO hierarchy. Sorting them would make it rather comfortable when browsing the GOBU tree in the GOBU program. The program would report GOIDs (in numbers) that were not found in the GO OBO file. This would be due to the inconsistency between the annotation database and the GO vocabulary database. As we have 36198 GO associations in this case, the number of missing GOIDs is relatively small and acceptable.
 ```
 ubuntu@ubuntu20:~/gobu$ java -classpath gobu.jar bio301.goutil.gobu.data.TreeSorter -I ../myTree.1.tree -O ../myTree.sorted.tree -OBO data/gene_ontology.1_2.obo
 program: TreeSorter
@@ -142,23 +142,23 @@ input filename (-I): ../myTree.1.tree
 output filename (-O): ../myTree.sorted.tree
 OBO filename (-OBO): data/gene_ontology.1_2.obo
 
-55114 not in GO tree, its parent: Dongsha4_00040
-5623 not in GO tree, its parent: Dongsha4_00310
-18065 not in GO tree, its parent: Dongsha4_01190
-6732 not in GO tree, its parent: Dongsha4_01385
-5451 not in GO tree, its parent: Dongsha4_01470
-8144 not in GO tree, its parent: Dongsha4_01820
-48037 not in GO tree, its parent: Dongsha4_02080
-51186 not in GO tree, its parent: Dongsha4_04510
-44421 not in GO tree, its parent: Dongsha4_06450
-44425 not in GO tree, its parent: Dongsha4_07000
-70035 not in GO tree, its parent: Dongsha4_07020
-51181 not in GO tree, its parent: Dongsha4_07045
-51704 not in GO tree, its parent: Dongsha4_09560
-453 not in GO tree, its parent: Dongsha4_14320
+55114 not in GO tree, its parent: Species_00040
+5623 not in GO tree, its parent: Species_00310
+18065 not in GO tree, its parent: Species_01190
+6732 not in GO tree, its parent: Species_01385
+5451 not in GO tree, its parent: Species_01470
+8144 not in GO tree, its parent: Species_01820
+48037 not in GO tree, its parent: Species_02080
+51186 not in GO tree, its parent: Species_04510
+44421 not in GO tree, its parent: Species_06450
+44425 not in GO tree, its parent: Species_07000
+70035 not in GO tree, its parent: Species_07020
+51181 not in GO tree, its parent: Species_07045
+51704 not in GO tree, its parent: Species_09560
+453 not in GO tree, its parent: Species_14320
 ```
 
-### Transferring the gene-KEGG ID entries into a GMT file
+### Transfer the gene-KEGG ID entries into a GMT file
 
 Recall that there is a description field in the [GMT](https://docs.gsea-msigdb.org/#GSEA/Data_Formats/#gmt-gene-matrix-transposed-file-format-gmt) format and we got only KEGG IDs in file `myKO.txt`. We applied the KEGG REST API for getting names of KEGG IDs.
 
@@ -174,5 +174,26 @@ ubuntu@ubuntu20:~$ cat myKO.txt | perl -ne 'if($.==1){ open(FILE,"<KO.names"); w
 ```
 
 This file can be used as a database file for [GSEA](https://www.gsea-msigdb.org/gsea/).
+
+### Extract gene lists for parameter investigation
+
+Given that we have a file `DEG.tsv` for differential comparison results and we are not sure which p-value threshold would be appropriate. In this case, generate a few DEG lists based on different thresholds and investigate their enrichment results would be helpful.
+
+```
+ubuntu@ubuntu20:~$ mkdir Lists
+
+ubuntu@ubuntu20:~$ ls DEG.tsv | perl -ne 'chomp; /(.+)\./; print "!!!FILE: $1\n"; system "cat $_"; print "!!!END\n"' | perl -ne 'chomp; if(/^!!!FILE: (\S+)/){ $f=$1; %pHash=(); }elsif(/^#/){}elsif(/^!!!END/){ for $pTh (0.05,0.01,0.005,0.001){ open(FILE,">Lists/$f.$pTh.list"); for $g (sort keys %pHash){ print FILE "$g\n" if $pHash{$g}[0]<=$pTh } close FILE; } }else{ @t=split(/\t/); push @{$pHash{$t[0]}},$t[7] if (length($t[0])>0) && (abs($t[10])>=1) }'
+
+ubuntu@ubuntu20:~$ wc -l Lists/*.list
+   2 Lists/DEG.0.001.list
+  11 Lists/DEG.0.005.list
+  22 Lists/DEG.0.01.list
+ 128 Lists/DEG.0.05.list
+ 163 total
+```
+
+The first piped perl one-liner is to send contents of DEG table(s) together with table file information. This is for processing multiple DEG tables at one time. Given that the coding is correct, it would be better to avoid inputting commands several times to prevent manual mistakes. The second piped perl one-liner is to recognize source filenames of the tables (`if(/^!!!FILE: (\S+)/){ $f=$1; %pHash=(); }`), store p-value information into a hash table (`push @{$pHash{$t[0]}},$t[7]`) if abs(log2-fold-change)>=1, and save different lists in Lists directory for different p-value threshold.
+
+
 
 (not finished)
