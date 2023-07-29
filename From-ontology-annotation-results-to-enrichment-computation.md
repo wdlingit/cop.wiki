@@ -173,11 +173,11 @@ The next command collect gene IDs with the same KEGG IDs into lists, and then ou
 ubuntu@ubuntu20:~$ cat myKO.txt | perl -ne 'if($.==1){ open(FILE,"<KO.names"); while($line=<FILE>){ chomp $line; @s=split(/\t/,$line); $defHash{$s[0]}=$s[1]; } close FILE } chomp; @t=split(/\t/); $hash{$t[1]}{$t[0]}=1; if(eof){ for $set (sort keys %hash){ @arr=keys %{$hash{$set}}; print "$set\t$defHash{$set}\t".join("\t",@arr)."\n" if length($defHash{$set})>0 } }' > KO.gmt
 ```
 
-This file can be used as a database file for [GSEA](https://www.gsea-msigdb.org/gsea/).
+This file can be used as a database file for [GSEA](https://www.gsea-msigdb.org/gsea/). Note that this described procedure can be similarly applied to other annotation categories.
 
 ### Extract gene lists for parameter investigation
 
-Given that we have a file `DEG.tsv` for differential comparison results and we are not sure which p-value threshold would be appropriate. In this case, generate a few DEG lists based on different thresholds and investigate their enrichment results would be helpful.
+Assume that we have a file `DEG.tsv` for differential comparison results and we are not sure which p-value threshold would be appropriate. In this case, generate a few DEG lists based on different thresholds and investigate their enrichment results would be helpful.
 
 ```
 ubuntu@ubuntu20:~$ head -1 DEG.tsv | perl -ne 'chomp; @t=split(/\t/); for($i=0;$i<@t;$i++){ print "$i\t$t[$i]\n" }'
@@ -261,12 +261,15 @@ So we have a number of GO enrichment output tables by inputting different DEG li
 1. fsh: classical enrichment p-values made by applying fisher exact test (special thanks to [Dr. Oyvind Langsrud](http://www.langsrud.com/stat/) for his fast code for [fisher exact test](http://www.langsrud.com/fisher.htm))
 1. elim: _enrichment_ p-values by applying TopGO elim method (PMID: 16606683)
 
-For the KEGG part, we have a GMT file and DEG lists. We apply `GmtIntersectFisher.pl` in this repository for classical enrichment. Running this script requires a java class from rackj for fisher exact test.
+For the KEGG part, we have a GMT file and DEG lists. We apply `GmtIntersectFisher.pl` in this repository for classical enrichment. Running this script requires a java class from rackj for fisher exact test. Note that 3659 is the number of whole genome genes of this case.
 ```
 ubuntu@ubuntu20:~$ wget https://downloads.sourceforge.net/project/rackj/0.99a/rackJ.tar.gz
 ubuntu@ubuntu20:~$ tar -zxvf rackJ.tar.gz
 
 ubuntu@ubuntu20:~$ git clone https://github.com/wdlingit/cop.git
+
+ubuntu@ubuntu20:~$ ./cop/scripts/GmtIntersectFisher.pl
+Usage: GmtIntersect4fisher.pl <geneFile> <GMT> <bkgNumber> <rackjJARpath>
 
 ubuntu@ubuntu20:~$ ls Lists/*.list | perl -ne 'chomp; /.+\/(.+)\.list/; $cmd="./cop/scripts/GmtIntersectFisher.pl $_ KO.gmt 3659 rackJ/rackj.jar > Counts/$1.ko.out"; print "$cmd\n"; #system $cmd'
 ./cop/scripts/GmtIntersectFisher.pl Lists/DEG.0.001.list KO.gmt 3659 rackJ/rackj.jar > Counts/DEG.0.001.ko.out
@@ -283,10 +286,44 @@ The output `.ko.out` files have no header lines. Their column meaning:
 1. number of non-input genes (whole genome exclude input) associated with this KEGG ID
 1. number of input genes not associated with this KEGG ID
 1. number of non-input genes not associated with this KEGG ID
-1. fisher exact test p-value, left tail
-1. fisher exact test p-value, right tail (the enrichment p-value)
-1. fisher exact test p-value, two tails
+1. fisher exact test p-value, left tailed
+1. fisher exact test p-value, right tailed (the enrichment p-value)
+1. fisher exact test p-value, two tailed
 
+With these enrichment tables, the plan is to combine them to show which ontology terms were enriched under which threshold setting. Heatmap is a feasible visualization for this idea. We use `genOntoHeatmapData.pl`, which is also from this repository, for generating heatmap data matrix.
+
+```
+ubuntu@ubuntu20:~$ ./cop/scripts/genOntoHeatmapData.pl
+Usage: genOntoHeatmapData.pl [-term <string>] [-x <p-value cutoff>] <p-value column> [<input name> <input file>]+
+     -x <float>     : p-value cutoff (default: 0.05)
+     -term <string> : combination of columns for term definitions (default: "1")
+
+ubuntu@ubuntu20:~$ ./cop/scripts/genOntoHeatmapData.pl -term 3,2 -x 0.01 9 DEG_0.05 Counts/DEG.0.05.go.out DEG_0.01 Counts/DEG.0.01.go.out DEG_0.005 Counts/DEG.0.005.go.out DEG_0.001 Counts/DEG.0.001.go.out > heatmap.go.txt
+
+ubuntu@ubuntu20:~$ ./cop/scripts/genOntoHeatmapData.pl -term 1,2 8 DEG_0.05 Counts/DEG.0.05.ko.out DEG_0.01 Counts/DEG.0.01.ko.out DEG_0.005 Counts/DEG.0.005.ko.out DEG_0.001 Counts/DEG.0.001.ko.out > heatmap.ko.txt
+
+ubuntu@ubuntu20:~$ wc -l heatmap.*.txt
+  56 heatmap.go.txt
+  19 heatmap.ko.txt
+  75 total
+```
+
+The first execution of `genOntoHeatmapData.pl` is for generating heatmap matrix data of GO enrichment results, where the 9th column (fsh) is for the enrichment p-values to be visualized in the heatmap. Option `-term 3,2` is to specify the combination of `GOID_GO Term` as row names in the matrix data. Option `-x 0.01` is to constrain that only GO terms with enrichment p-value<=0.01 in some DEG list would be included in the heatmap data. In other words, GO terms without any significant p-values (<=0.01) will not be included. It is advisable to adjust `-x` to obtain a heatmap matrix data of an appropriate size.
+
+The second execution of `genOntoHeatmapData.pl` is for KEGG enrichment results, where the 8th column (right tailed fisher exact test p-value) is for the p-values to be visualized. Option `-term 1,2` is to specify the combination of `KEGG ID_KEGG NAME` as row names in the matrix data.
+
+By standardizing the enrichment results from different annotation categories in to the same heatmap matrix data, the R script `heatmap.R` can be used to draw the heatmaps. To use it, make sure R is available with R packages `pheatmap` and `RColorBrewer` installed.
+
+```
+ubuntu@ubuntu20:~$ mkdir Heatmap
+
+ubuntu@ubuntu20:~$ ls heatmap.*.txt | perl -ne 'chomp; /(.+)\.txt/; $cmd="Rscript cop/scripts/heatmap.R $_ Heatmap/$1.png"; print "\nCMD: $cmd\n"; #system $cmd'
+
+CMD: Rscript cop/scripts/heatmap.R heatmap.go.txt Heatmap/heatmap.go.png
+
+CMD: Rscript cop/scripts/heatmap.R heatmap.ko.txt Heatmap/heatmap.ko.png
+```
+(remove the sharp mark for executing the commands)
 
 
 ### AAA
