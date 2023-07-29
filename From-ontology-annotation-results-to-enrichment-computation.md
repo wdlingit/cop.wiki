@@ -194,6 +194,57 @@ ubuntu@ubuntu20:~$ wc -l Lists/*.list
 
 The first piped perl one-liner is to send contents of DEG table(s) together with table file information. This is for processing multiple DEG tables at one time. Given that the coding is correct, it would be better to avoid inputting commands several times to prevent manual mistakes. The second piped perl one-liner is to recognize source filenames of the tables (`if(/^!!!FILE: (\S+)/){ $f=$1; %pHash=(); }`), store p-value information into a hash table (`push @{$pHash{$t[0]}},$t[7]`) if abs(log2-fold-change)>=1, and save different lists in Lists directory for different p-value threshold.
 
+To compute GO enrichment using GOBU in command line (instead of using [GUI](https://gobu.sourceforge.io/plugins/pl007/index.html)), we will have to further append list information in front of gene IDs.
+```
+ubuntu@ubuntu20:~$ ls Lists/*.list | perl -ne 'chomp; /.+\/(.+)\.list/; $name=$1; print "!!!FILE: $name\n"; system "cat $_"' | perl -ne 'chomp; if(/^!!!FILE:\s(\S+)/){ $tag=$1; open(FILE,">Lists/$1.grouplist"); }else{ chomp; print FILE "$tag\t$_\n" }'
 
+ubuntu@ubuntu20:~$ wc -l Lists/*
+   2 Lists/DEG.0.001.grouplist
+   2 Lists/DEG.0.001.list
+  11 Lists/DEG.0.005.grouplist
+  11 Lists/DEG.0.005.list
+  22 Lists/DEG.0.01.grouplist
+  22 Lists/DEG.0.01.list
+ 128 Lists/DEG.0.05.grouplist
+ 128 Lists/DEG.0.05.list
+ 326 total
+
+ubuntu@ubuntu20:~$ diff Lists/DEG.0.001.grouplist Lists/DEG.0.001.list
+1,2c1,2
+< DEG.0.001     Species_16535
+< DEG.0.001     Species_16895
+---
+> Species_16535
+> Species_16895
+```
+
+The `.grouplist` files are for saving different selections into one single file. For this walkthrough, we save them separately for other purpose. The next command is for doing GO enrichment on the `.grouplist` files.
+
+```
+ubuntu@ubuntu20:~$ mkdir Counts
+ubuntu@ubuntu20:~$ cd gobu/
+
+ubuntu@ubuntu20:~/gobu$ ls ../Lists/*.grouplist | perl -ne 'chomp; /.+\/(.+)\.grouplist/; $cmd="java -classpath gobu.jar:plugins/multiview.jar bio301.goutil.gobu.data.GOEnrichment -R ../myTree.sorted.tree -M $_ -OBO data/gene_ontology.1_2.obo -O ../Counts/$1.go.out"; print "\nCMD: $cmd\n"; #system $cmd'
+
+CMD: java -classpath gobu.jar:plugins/multiview.jar bio301.goutil.gobu.data.GOEnrichment -R ../myTree.sorted.tree -M ../Lists/DEG.0.001.grouplist -OBO data/gene_ontology.1_2.obo -O ../Counts/DEG.0.001.go.out
+
+CMD: java -classpath gobu.jar:plugins/multiview.jar bio301.goutil.gobu.data.GOEnrichment -R ../myTree.sorted.tree -M ../Lists/DEG.0.005.grouplist -OBO data/gene_ontology.1_2.obo -O ../Counts/DEG.0.005.go.out
+
+CMD: java -classpath gobu.jar:plugins/multiview.jar bio301.goutil.gobu.data.GOEnrichment -R ../myTree.sorted.tree -M ../Lists/DEG.0.01.grouplist -OBO data/gene_ontology.1_2.obo -O ../Counts/DEG.0.01.go.out
+
+CMD: java -classpath gobu.jar:plugins/multiview.jar bio301.goutil.gobu.data.GOEnrichment -R ../myTree.sorted.tree -M ../Lists/DEG.0.05.grouplist -OBO data/gene_ontology.1_2.obo -O ../Counts/DEG.0.05.go.out
+```
+(surely the sharp mark was removed for executing the commands)
+
+So we have a number of GO enrichment output tables by inputting different DEG lists. They are all in tab-delimited format and columns mean:
+1. group: source list name, would be useful when the computed `.grouplist` file contains multiple lists
+1. Term Name for GO term name
+1. GOID
+1. Term Type: in (C)omponent, (F)unction, or (P)rocess
+1. Depth of the GO term in the GO hierarchy
+1. cnt (the first one): number of whole genome genes associated with this GO term
+1. cnt (the second one): number of input genes associated with this GO term
+1. bin: classical enrichment p-value made by applying the binomial model
+1. fsh: classical enrichment p-value made by applying fisher exact test (special thanks to f [Dr. Oyvind Langsrud](http://www.langsrud.com/stat/) for his fast code for [fisher exact test](http://www.langsrud.com/fisher.htm)).
 
 (not finished)
