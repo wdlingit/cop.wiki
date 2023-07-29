@@ -2,7 +2,7 @@ Based on a whole genome functional annotation table, it would be great to extrac
 
 ### From functional annotation tables to gene-ontologyID entries
 
-Assuming that we have a table made by using [Trinotate](https://github.com/Trinotate/Trinotate/wiki) that is with many columns of different kinds of annotation.
+Suppose that we have a table made by using [Trinotate](https://github.com/Trinotate/Trinotate/wiki) that is with many columns of different kinds of annotation.
 
 ```
 ubuntu@ubuntu20:~$ head -1 myTrinotate.tsv | perl -ne 'chomp; @t=split(/\t/); for($i=0;$i<@t;$i++){ print "$i\t$t[$i]\n" }'
