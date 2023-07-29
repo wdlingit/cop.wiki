@@ -263,7 +263,7 @@ So we have a number of GO enrichment output tables by inputting different DEG li
 1. fsh: classical enrichment p-values made by applying fisher exact test (special thanks to [Dr. Oyvind Langsrud](http://www.langsrud.com/stat/) for his fast code for [fisher exact test](http://www.langsrud.com/fisher.htm))
 1. elim: _enrichment_ p-values by applying TopGO elim method (PMID: 16606683)
 
-# Enrichment computation, KEGG
+### Enrichment computation, KEGG
 
 For the KEGG part, we have a GMT file and DEG lists. We apply `GmtIntersectFisher.pl` in this repository for classical enrichment. Running this script requires a java class from rackj for fisher exact test. Note that 3659 is the number of whole genome genes of this case.
 ```
