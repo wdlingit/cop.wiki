@@ -207,6 +207,8 @@ ubuntu@ubuntu20:~$ wc -l Lists/*.list
 
 The first piped perl one-liner is to send contents of DEG table(s) together with table file information. This is for processing multiple DEG tables at one time. Given that the coding is correct, it would be better to avoid inputting commands several times to prevent manual mistakes. The second piped perl one-liner is to recognize source filenames of the tables (`if(/^!!!FILE: (\S+)/){ $f=$1; %pHash=(); }`), store p-value information into a hash table (`push @{$pHash{$t[0]}},$t[7]`) if abs(log2-fold-change)>=1, and save different lists in Lists directory for different p-value threshold.
 
+### Enrichment computation, GO
+
 To compute GO enrichment using GOBU in command line (instead of using [GUI](https://gobu.sourceforge.io/plugins/pl007/index.html)), we will have to further append list information in front of gene IDs.
 ```
 ubuntu@ubuntu20:~$ ls Lists/*.list | perl -ne 'chomp; /.+\/(.+)\.list/; $name=$1; print "!!!FILE: $name\n"; system "cat $_"' | perl -ne 'chomp; if(/^!!!FILE:\s(\S+)/){ $tag=$1; open(FILE,">Lists/$1.grouplist"); }else{ chomp; print FILE "$tag\t$_\n" }'
@@ -261,6 +263,8 @@ So we have a number of GO enrichment output tables by inputting different DEG li
 1. fsh: classical enrichment p-values made by applying fisher exact test (special thanks to [Dr. Oyvind Langsrud](http://www.langsrud.com/stat/) for his fast code for [fisher exact test](http://www.langsrud.com/fisher.htm))
 1. elim: _enrichment_ p-values by applying TopGO elim method (PMID: 16606683)
 
+# Enrichment computation, KEGG
+
 For the KEGG part, we have a GMT file and DEG lists. We apply `GmtIntersectFisher.pl` in this repository for classical enrichment. Running this script requires a java class from rackj for fisher exact test. Note that 3659 is the number of whole genome genes of this case.
 ```
 ubuntu@ubuntu20:~$ wget https://downloads.sourceforge.net/project/rackj/0.99a/rackJ.tar.gz
@@ -290,7 +294,9 @@ The output `.ko.out` files have no header lines. Their column meaning:
 1. fisher exact test p-value, right tailed (the enrichment p-value)
 1. fisher exact test p-value, two tailed
 
-With these enrichment tables, the plan is to combine them to show which ontology terms were enriched under which threshold setting. Heatmap is a feasible visualization for this idea. We use `genOntoHeatmapData.pl`, which is also from this repository, for generating heatmap data matrix.
+### Summary of the enrichment results, heatmaps
+
+With these enrichment tables, the plan is to combine them to show which ontology terms were enriched under which threshold setting. Heatmap is a feasible visualization for this idea. We use `genOntoHeatmapData.pl`, which is also from this repository, for generating heatmap data matrix with p-values transformed by `-log10(p)`.
 
 ```
 ubuntu@ubuntu20:~$ ./cop/scripts/genOntoHeatmapData.pl
@@ -324,11 +330,47 @@ CMD: Rscript cop/scripts/heatmap.R heatmap.ko.txt Heatmap/heatmap.ko.png
 ```
 (remove the sharp mark for executing the commands)
 
-The following two pictures are the two heatmaps. It can be observed that some ontology terms are mostly enriched in different DEG lists. This somehow tell us functional enrichment in different scales. Controlling the gene lists by parameters like fold-changes and/or regulation direction would surely give us other perspectives.
+The following two pictures are the two heatmaps. It can be observed that some ontology terms are mostly enriched in different DEG lists. This somehow tells us functional enrichment in different scales. Controlling the gene lists by parameters like fold-changes and/or regulation direction would surely give us other perspectives.
 
 ![GO heatmap](https://github.com/wdlingit/cop/blob/main/pic/OAEC_example01.png)
 ![KEGG heatmap](https://github.com/wdlingit/cop/blob/main/pic/OAEC_example02.png)
 
-### AAA
+### Summary of the enrichment results, dataframe => point plots
 
-(not finished)
+The script `genOntoDataframe.pl` can be use to generate a _dataframe_ of the enrichment results so that they can be further adopted by other tools. In this example, we applied `genOntoDataframe.pl` for making point using the R `ggplot2` package.
+
+```
+ubuntu@ubuntu20:~$ ./cop/scripts/genOntoDataframe.pl
+Usage: genOntoDataframe.pl [options] [<input name> <input file>]+
+     -filter <col> <filter> : column to be filtered by the filter (default: none)
+     -term <string>         : combination of columns for term definitions (default: "1")
+     -data <col> <header>   : assign data column and header name (default: no columns)
+
+ubuntu@ubuntu20:~$ ./cop/scripts/genOntoDataframe.pl -term 3,2 -data 9 pVal -data 7 count -filter 7 ">1" -filter 9 "<0.01" DEG_0.05 Counts/DEG.0.05.go.out DEG_0.01 Counts/DEG.0.01.go.out DEG_0.005 Counts/DEG.0.005.go.out DEG_0.001 Counts/DEG.0.001.go.out > dataframe.go.txt
+
+ubuntu@ubuntu20:~$ head dataframe.go.txt
+TERM    SET     pVal    count
+GO:0004129_cytochrome-c oxidase activity        DEG_0.05        0.0035598925574887356   2
+GO:0004386_helicase activity    DEG_0.05        0.008814439484553419    4
+GO:0004386_helicase activity    DEG_0.01        0.00879306622578951     2
+GO:0004386_helicase activity    DEG_0.005       0.06992305632225482     1
+GO:0005215_transporter activity DEG_0.05        0.004705390123695814    15
+GO:0005215_transporter activity DEG_0.01        0.12205315350291851     3
+GO:0005215_transporter activity DEG_0.005       0.12318805016331086     2
+GO:0005215_transporter activity DEG_0.001       0.10892799213816683     1
+GO:0005886_plasma membrane      DEG_0.05        0.008183812329780885    27
+```
+Descriptions on the options:
+1. `-term 3,2`: use the combination of "columns 3+2" as the TERM name. Note that we are extracting data from GO enrichment tables so "columns 3+2" means GOID+GO term.
+1. `-data 9 pVal`: append a column with header `pVal` where the data cells are the fisher exact test enrichment p-values
+1. `-data 7 count`: append a column with header `count` where the data cells are numbers of input genes associated with the GO term
+1. `-filter 7 ">1"`: extract only terms with number of associated input genes>1 in some gene list
+1. `-filter 9 "<0.01"`: extract only terms with a fisher exact test enrichment p-value<0.01 in some gene list
+1. `DEG_0.05 Counts/DEG.0.05.go.out...`: use `DEG_0.05` as SET for data from file `Counts/DEG.0.05.go.out`
+
+Accordingly, the output file can be read by the R script `point.R` (requires `ggplot2`) and transformed into a point plot. The point plot would be organized with ontology terms as rows and gene lists as columns. The points would be sized by the intersection gene size and colored by enrichment p-avlues (afater `-log10(p)` transform).
+```
+ubuntu@ubuntu20:~$ Rscript cop/scripts/point.R dataframe.go.txt point.go.png
+```
+
+![GO point plot](https://github.com/wdlingit/cop/blob/main/pic/OAEC_example03.png)
