@@ -244,7 +244,36 @@ So we have a number of GO enrichment output tables by inputting different DEG li
 1. Depth of the GO term in the GO hierarchy
 1. cnt (the first one): number of whole genome genes associated with this GO term
 1. cnt (the second one): number of input genes associated with this GO term
-1. bin: classical enrichment p-value made by applying the binomial model
-1. fsh: classical enrichment p-value made by applying fisher exact test (special thanks to f [Dr. Oyvind Langsrud](http://www.langsrud.com/stat/) for his fast code for [fisher exact test](http://www.langsrud.com/fisher.htm)).
+1. bin: classical enrichment p-values made by applying the binomial model
+1. fsh: classical enrichment p-values made by applying fisher exact test (special thanks to f [Dr. Oyvind Langsrud](http://www.langsrud.com/stat/) for his fast code for [fisher exact test](http://www.langsrud.com/fisher.htm))
+1. elim: _enrichment_ p-values by applying TopGO elim method (PMID: 16606683)
+
+For the KEGG part, we have a GMT file and DEG lists. We apply `GmtIntersectFisher.pl` in this repository for classical enrichment. Running this script requires a java class from rackj for fisher exact test.
+```
+ubuntu@ubuntu20:~$ wget https://downloads.sourceforge.net/project/rackj/0.99a/rackJ.tar.gz
+ubuntu@ubuntu20:~$ tar -zxvf rackJ.tar.gz
+
+ubuntu@ubuntu20:~$ git clone https://github.com/wdlingit/cop.git
+
+ubuntu@ubuntu20:~$ ls Lists/*.list | perl -ne 'chomp; /.+\/(.+)\.list/; $cmd="./cop/scripts/GmtIntersectFisher.pl $_ KO.gmt 3659 rackJ/rackj.jar > Counts/$1.ko.out"; print "$cmd\n"; #system $cmd'
+./cop/scripts/GmtIntersectFisher.pl Lists/DEG.0.001.list KO.gmt 3659 rackJ/rackj.jar > Counts/DEG.0.001.ko.out
+./cop/scripts/GmtIntersectFisher.pl Lists/DEG.0.005.list KO.gmt 3659 rackJ/rackj.jar > Counts/DEG.0.005.ko.out
+./cop/scripts/GmtIntersectFisher.pl Lists/DEG.0.01.list KO.gmt 3659 rackJ/rackj.jar > Counts/DEG.0.01.ko.out
+./cop/scripts/GmtIntersectFisher.pl Lists/DEG.0.05.list KO.gmt 3659 rackJ/rackj.jar > Counts/DEG.0.05.ko.out
+```
+(again, we surely removed the sharp mark for executing the commands)
+
+The output `.ko.out` files have no header lines. Their column meaning:
+1. KEGG ID
+1. NAME of the KEGG ID
+1. number of input genes associated with this KEGG ID
+1. number of non-input genes (whole genome exclude input) associated with this KEGG ID
+1. number of input genes not associated with this KEGG ID
+1. number of non-input genes not associated with this KEGG ID
+1. fisher exact test p-value, left tail
+1. fisher exact test p-value, right tail (the enrichment p-value)
+1. fisher exact test p-value, two tails
+
+### AAA
 
 (not finished)
