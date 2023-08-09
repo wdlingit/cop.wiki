@@ -1,6 +1,6 @@
-This document describes steps from building representative coding gene models, mapping Riboseq reads to these models, and computing 3bp periodicity preference, by taking Arabidopsis thaliana as an example. Refer the [environment setting](General-setup) if needed.
+This document describes steps from extracting representative coding gene models, mapping Riboseq reads to these models, and computing 3bp periodicity preference, by taking Arabidopsis thaliana as an example. Refer the [environment setting](General-setup) if needed.
 
-### Build representative coding gene model database
+### Extract representative coding sequences
 
 The TAIR database provides a file of representative gene models. This file is a FASTA so we extracted and transformed it into a list of gene-model pairs.
 ```
@@ -66,7 +66,7 @@ AT1G01100       AT1G01100.4
 
 Now, we have representative gene model info downloaded from TAIR in `Araport11.rep1` and representative gene model info of coding genes inferred from the Araport11 GFF3 file in `Araport11.rep2`. To make sure the final list contains only coding genes, we used the following perl one-liner to read `Araport11.rep2` and do necessary updates according to `Araport11.rep1`.
 ```
-ubuntu@ubuntu20:~$ cat Araport11.rep2 | perl -ne 'if($.==1){ open(FILE,"<Araport11.rep1"); while($line=<FILE>){ chomp $line; $line=~/(\S+)\s(\S+)/; $hash{$1}="$1.$2"; } close FILE; } chomp; @t=split; if(exists $hash{$t[0]}){ $t[1]=$hash{$t[0]} } print "$t[0]\t$t[1]\n"' > Araport11.CDS.rep
+ubuntu@ubuntu20:~$ cat Araport11.rep2 | perl -ne 'if($.==1){ open(FILE,"<Araport11.rep1"); while($line=<FILE>){ chomp $line; $line=~/(\S+)\s(\S+)/; $hash{$1}=$2; } close FILE; } chomp; @t=split; if(exists $hash{$t[0]}){ $t[1]=$hash{$t[0]} } print "$t[0]\t$t[1]\n"' > Araport11.CDS.rep
 
 ubuntu@ubuntu20:~$ wc -l Araport11.rep? Araport11.CDS.rep
   27562 Araport11.rep1
@@ -75,6 +75,65 @@ ubuntu@ubuntu20:~$ wc -l Araport11.rep? Araport11.CDS.rep
   82872 total
 ```
 
+To extract representative coding sequences (including UTRs), we extracted exon regions of all mRNAs and then extracted the _coding representative_ part according to `Araport11.CDS.rep`.
+```
+ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport.mrna.model -GE mRNA five_prime_UTR:CDS:three_prime_UTR                                ID attribute (-idAttr) not assigned, using default: ID
+parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
+program: CanonicalGFF
+input GFF file (-I): Araport11_GFF3_genes_transposons.201606.gff
+output filename (-O): araport.mrna.model
+gene-exon feature pairs (-GE): [[mRNA, five_prime_UTR:CDS:three_prime_UTR]]
+ID attribute (-idAttr): ID
+parent attribute list (-parentAttr)): [Parent, Derives_from]
+intron preserving (-IP)): false
 
+ubuntu@ubuntu20:~$ cat araport.mrna.model | perl -ne 'if($.==1){ open(FILE,"<Araport11.CDS.rep"); while(my $line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $hash{$s[1]}=1 } close FILE } if(/^>(\S+)/){ $flag=0; $flag=1 if exists $hash{$1} } print if $flag' > araport.coding.rep.model
+
+ubuntu@ubuntu20:~$ grep ">" araport.mrna.model | wc -l
+48359
+ubuntu@ubuntu20:~$ grep ">" araport.coding.rep.model | wc -l
+27655
+```
+
+Afterward, apply `SeqGen.pl` with TAIR10 genome FASTA and `araport.coding.rep.model` (coordinates of exon regions of representative coding models) to extract the sequences.
+```
+ubuntu@ubuntu20:~$ SeqGen.pl araport.coding.rep.fasta TAIR10_chr_all.fas araport.coding.rep.model
+```
+
+### Identify CDS regions inside representative coding models
+
+```
+ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport11.mRNA.CDS -GE mRNA CDS                                                               ID attribute (-idAttr) not assigned, using default: ID
+parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
+program: CanonicalGFF
+input GFF file (-I): Araport11_GFF3_genes_transposons.201606.gff
+output filename (-O): araport11.mRNA.CDS
+gene-exon feature pairs (-GE): [[mRNA, CDS]]
+ID attribute (-idAttr): ID
+parent attribute list (-parentAttr)): [Parent, Derives_from]
+intron preserving (-IP)): false
+
+ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport11.mRNA.UTR5 -GE mRNA five_prime_UTR
+ID attribute (-idAttr) not assigned, using default: ID
+parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
+program: CanonicalGFF
+input GFF file (-I): Araport11_GFF3_genes_transposons.201606.gff
+output filename (-O): araport11.mRNA.UTR5
+gene-exon feature pairs (-GE): [[mRNA, five_prime_UTR]]
+ID attribute (-idAttr): ID
+parent attribute list (-parentAttr)): [Parent, Derives_from]
+intron preserving (-IP)): false
+
+ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport11.mRNA.UTR3 -GE mRNA three_prime_UTR
+ID attribute (-idAttr) not assigned, using default: ID
+parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
+program: CanonicalGFF
+input GFF file (-I): Araport11_GFF3_genes_transposons.201606.gff
+output filename (-O): araport11.mRNA.UTR3
+gene-exon feature pairs (-GE): [[mRNA, three_prime_UTR]]
+ID attribute (-idAttr): ID
+parent attribute list (-parentAttr)): [Parent, Derives_from]
+intron preserving (-IP)): false
+```
 
 (not finished)
