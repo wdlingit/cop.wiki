@@ -1,3 +1,80 @@
-This document describes a number of customization bioinformatics steps of Ribo-seq read mapping and expression level measurement, specifically for non-model organisms with non-enriched genome annotation, by taking Arabidopsis thaliana as an example. Refer the [environment setting](General-setup) if needed.
+This document describes steps from building representative coding gene models, mapping Riboseq reads to these models, and computing 3bp periodicity preference, by taking Arabidopsis thaliana as an example. Refer the [environment setting](General-setup) if needed.
+
+### Build representative coding gene model database
+
+The TAIR database provides a file of representative gene models. This file is a FASTA so we extracted and transformed it into a list of gene-model pairs.
+```
+ubuntu@ubuntu20:~$ wget https://www.arabidopsis.org/download_files/Genes/Araport11_genome_release/Araport11_blastsets/Araport11_cdna_20220914_representative_gene_model.gz
+
+ubuntu@ubuntu20:~$ gzip -d Araport11_cdna_20220914_representative_gene_model.gz
+
+ubuntu@ubuntu20:~$ cat Araport11_cdna_20220914_representative_gene_model | grep ">" | perl -ne '/>(.+?)\.(\S+)/; print "$1\t$1.$2\n"' > Araport11.rep1
+
+ubuntu@ubuntu20:~$ head Araport11.rep1
+AT1G06190       AT1G06190.5
+AT1G06620       AT1G06620.1
+AT1G67670       AT1G67670.1
+AT1G12100       AT1G12100.1
+AT1G49040       AT1G49040.1
+AT1G08710       AT1G08710.2
+AT1G78300       AT1G78300.1
+AT1G09210       AT1G09210.1
+AT1G58430       AT1G58430.1
+AT1G72290       AT1G72290.1
+```
+
+On the other hand, we extracted coding region coordinates of coding genes of the Araport11 annotation and identified models with longest coding regions for each gene.
+```
+ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.ModelCGFF -GFF3 Araport11_GFF3_genes_transposons.201606.gff -GRE gene mRNA CDS -O Araport.mRNA_CDS
+ID attribute (-idAttr) not assigned, using default: ID
+parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
+program: ModelCGFF
+GFF3 filename (-GFF3): Araport11_GFF3_genes_transposons.201606.gff
+ID attribute (-idAttr): ID
+parent attribute list (-parentAttr)): [Parent, Derives_from]
+gene-rna-exon feature triples (-GRE): [[gene, mRNA, CDS]]
+intron preserving merged model (-IP)): false
+representative list (-rep): null
+output prefix (-O): Araport.mRNA_CDS
+
+ubuntu@ubuntu20:~$ head Araport.mRNA_CDS.model
+>AT1G01010.1    Chr1    3631    5899    +       AT1G01010
+3760    3913
+3996    4276
+4486    4605
+4706    5095
+5174    5326
+5439    5630
+>AT1G01020.2    Chr1    6788    8737    -       AT1G01020
+7315    7450
+7564    7649
+
+ubuntu@ubuntu20:~$ cat Araport.mRNA_CDS.model | perl -ne 'chomp; @t=split; if(/^>(\S+)/){ $mrna=$1; $gene=$t[-1]; $map{$gene}{$mrna}=1 }else{ $hash{$mrna}+=($t[1]-$t[0]+1) } if(eof){ for $g (sort keys %map){ $max=0; $ans=""; for $m (keys %{$map{$g}}){ if($hash{$m}>$max){ $ans=$m; $max=$hash{$m}; } } print "$g\t$ans\n" } }' > Araport11.rep2
+
+ubuntu@ubuntu20:~$ head Araport11.rep2
+AT1G01010       AT1G01010.1
+AT1G01020       AT1G01020.1
+AT1G01030       AT1G01030.1
+AT1G01040       AT1G01040.2
+AT1G01050       AT1G01050.1
+AT1G01060       AT1G01060.8
+AT1G01070       AT1G01070.1
+AT1G01080       AT1G01080.2
+AT1G01090       AT1G01090.1
+AT1G01100       AT1G01100.4
+```
+
+Now, we have representative gene model info downloaded from TAIR in `Araport11.rep1` and representative gene model info of coding genes inferred from the Araport11 GFF3 file in `Araport11.rep2`. To make sure the final list contains only coding genes, we used the following perl one-liner to read `Araport11.rep2` and do necessary updates according to `Araport11.rep1`.
+```
+ubuntu@ubuntu20:~$ cat Araport11.rep2 | perl -ne 'if($.==1){ open(FILE,"<Araport11.rep1"); while($line=<FILE>){ chomp $line; $line=~/(\S+)\s(\S+)/; $hash{$1}="$1.$2"; } close FILE; } chomp; @t=split; if(exists $hash{$t[0]}){ $t[1]=$hash{$t[0]} } print "$t[0]\t$t[1]\n"' > Araport11.CDS.rep
+
+ubuntu@ubuntu20:~$ wc -l Araport11.rep? Araport11.CDS.rep
+  27562 Araport11.rep1
+  27655 Araport11.rep2
+  27655 Araport11.CDS.rep
+  82872 total
+```
+
+
 
 (not finished)
