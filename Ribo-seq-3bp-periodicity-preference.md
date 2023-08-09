@@ -102,6 +102,7 @@ ubuntu@ubuntu20:~$ SeqGen.pl araport.coding.rep.fasta TAIR10_chr_all.fas araport
 
 ### Identify CDS regions inside representative coding models
 
+We used the following three commands to extract coordinates of CDS, 5UTR, and 3UTR in the genome. In so doing, we can then infer lengths of these regions in the representative coding sequences.
 ```
 ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport11.mRNA.CDS -GE mRNA CDS
 ID attribute (-idAttr) not assigned, using default: ID
@@ -137,9 +138,45 @@ parent attribute list (-parentAttr)): [Parent, Derives_from]
 intron preserving (-IP)): false
 ```
 
+The following perl one-liner was used to add up lengths of 5UTR/CDS/3UTR regions in the genome for all mRNA. These numbers were saved in file `araport11.mRNA.region.lengths`.
 ```
-ubuntu@ubuntu20:~$ ls araport11.mRNA.* | perl -ne 'chomp; /\.([^\.]+)$/; print "REGION: $1\n"; system "cat $_"' | perl -ne 'chomp; if(/^REGION: (\S+)/){ $region=$1; next } if(/^>(\S+)/){ $id=$1; }else{ @t=split; $lenHash{$id}{$region}+=($t[1]-$t[0]+1) } if(eof){ for $id (sort {$a cmp $b} keys %lenHash){ print "$id"; for $region ("UTR5","CDS","UTR3"){ $lenHash{$id}{$region}=0 if not exists $lenHash{$id}{$region}; print "\t$lenHash{$id}{$region}" } print "\n" } }' > araport11.mRNA.region.lengths
+ubuntu@ubuntu20:~$ ls araport11.mRNA.CDS araport11.mRNA.UTR5 araport11.mRNA.UTR3 | perl -ne 'chomp; /\.([^\.]+)$/; print "REGION: $1\n"; system "cat $_"' | perl -ne 'chomp; if(/^REGION: (\S+)/){ $region=$1; next } if(/^>(\S+)/){ $id=$1; }else{ @t=split; $lenHash{$id}{$region}+=($t[1]-$t[0]+1) } if(eof){ for $id (sort keys %lenHash){ print "$id"; for $region ("UTR5","CDS","UTR3"){ $lenHash{$id}{$region}=0 if not exists $lenHash{$id}{$region}; print "\t$lenHash{$id}{$region}" } print "\n" } }' > araport11.mRNA.region.lengths
+
+ubuntu@ubuntu20:~$ head araport11.mRNA.region.lengths
+AT1G01010.1     129     1290    269
+AT1G01020.1     464     738     127
+AT1G01020.2     71      576     440
+AT1G01020.3     582     711     127
+AT1G01020.4     559     711     127
+AT1G01020.5     582     597     127
+AT1G01020.6     189     315     440
+AT1G01030.1     613     1077    215
+AT1G01030.2     613     1008    215
+AT1G01040.1     398     5730    148
 ```
+
+### Map Riboseq reads to representative coding models and pointize alignments
+
+`preindex.pl` was used to build necessary index files for samtools and some Bio Perl modules. `bowtie2-build` was used to build bowtie2 index for mapping Riboseq reads using bowtie2.
+```
+ubuntu@ubuntu20:~$ preindex.pl araport.coding.rep.fasta
+
+ubuntu@ubuntu20:~$ bowtie2-build araport.coding.rep.fasta araport.coding.rep
+```
+
+In this case, we have four FASTA files of Riboseq reads: `root-ctr-0h-r1.fasta`, `root-ctr-0h-r2.fasta`, `shoot-ctr-0h-r1.fasta`, and `shoot-ctr-0h-r2.fasta`. They were all preprocessed by removing reads mapping to undesired non-coding genes. The following perl one-liner was applied to generate `Mapping.pl` commands that utilizes bowtie2 for mapping.
+```
+ubuntu@ubuntu20:~$ ls root*.fasta shoot*.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.repCoding.bam MappingBowtie.pl -target araport.coding.rep -p 8 -k 30 --gbar 51 --sensitive -ID 0.95"; print "\nCMD: $cmd\n"; #system $cmd'
+
+CMD: Mapping.pl x root-ctr-0h-r1.fasta root-ctr-0h-r1.repCoding.bam MappingBowtie.pl -target araport.coding.rep -p 8 -k 30 --gbar 51 --sensitive -ID 0.95
+
+CMD: Mapping.pl x root-ctr-0h-r2.fasta root-ctr-0h-r2.repCoding.bam MappingBowtie.pl -target araport.coding.rep -p 8 -k 30 --gbar 51 --sensitive -ID 0.95
+
+CMD: Mapping.pl x shoot-ctr-0h-r1.fasta shoot-ctr-0h-r1.repCoding.bam MappingBowtie.pl -target araport.coding.rep -p 8 -k 30 --gbar 51 --sensitive -ID 0.95
+
+CMD: Mapping.pl x shoot-ctr-0h-r2.fasta shoot-ctr-0h-r2.repCoding.bam MappingBowtie.pl -target araport.coding.rep -p 8 -k 30 --gbar 51 --sensitive -ID 0.95
+```
+(remove the sharp symbol for actual executing the commands)
 
 
 (not finished)
