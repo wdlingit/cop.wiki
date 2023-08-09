@@ -103,7 +103,8 @@ ubuntu@ubuntu20:~$ SeqGen.pl araport.coding.rep.fasta TAIR10_chr_all.fas araport
 ### Identify CDS regions inside representative coding models
 
 ```
-ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport11.mRNA.CDS -GE mRNA CDS                                                               ID attribute (-idAttr) not assigned, using default: ID
+ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport11.mRNA.CDS -GE mRNA CDS
+ID attribute (-idAttr) not assigned, using default: ID
 parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
 program: CanonicalGFF
 input GFF file (-I): Araport11_GFF3_genes_transposons.201606.gff
@@ -135,5 +136,10 @@ ID attribute (-idAttr): ID
 parent attribute list (-parentAttr)): [Parent, Derives_from]
 intron preserving (-IP)): false
 ```
+
+```
+ubuntu@ubuntu20:~$ ls araport11.mRNA.* | perl -ne 'chomp; /\.([^\.]+)$/; print "REGION: $1\n"; system "cat $_"' | perl -ne 'chomp; if(/^REGION: (\S+)/){ $region=$1; next } if(/^>(\S+)/){ $id=$1; }else{ @t=split; $lenHash{$id}{$region}+=($t[1]-$t[0]+1) } if(eof){ for $id (sort {$a cmp $b} keys %lenHash){ print "$id"; for $region ("UTR5","CDS","UTR3"){ $lenHash{$id}{$region}=0 if not exists $lenHash{$id}{$region}; print "\t$lenHash{$id}{$region}" } print "\n" } }' > araport11.mRNA.region.lengths
+```
+
 
 (not finished)
