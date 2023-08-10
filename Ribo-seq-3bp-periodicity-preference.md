@@ -240,6 +240,10 @@ ubuntu@ubuntu20:~$ head CDS.acc.xls
 Some Excel operation can give us the following plot, which shows a 3bp periodicity along the CDS region.
 ![Riboseq 3bp periodicity](https://github.com/wdlingit/cop/blob/main/pic/Riboseq_3bp.png)
 
+Explanation of the perl one-liner:
+```
+```
+
 ### Positional preference in 3bp periodicity
 
 Again, with pointized Riboseq alignments in `*.point.bam` and 5UTR/CDS/3UTR lengths in `araport11.mRNA.region.lengths`, we can compute read accumulation at 0th, 1th, and 2th bps of every 3 base-pair for 5UTR, CDS and 3UTR.
