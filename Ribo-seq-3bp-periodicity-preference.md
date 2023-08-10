@@ -237,6 +237,7 @@ shoot-ctr-0h-r2 3utr    521     380     362
 shoot-ctr-0h-r2 5utr    18044   14234   17692
 shoot-ctr-0h-r2 cds     32442   19089   30278
 ```
+It is observed that for CDS region, 0th bps of every 3 base-pairs has significantly more reads than 1th and 2th bps, compared to other regions.
 
 Explanation of the perl one-liner:
 ```
