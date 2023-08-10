@@ -1,4 +1,4 @@
-This document describes steps from extracting representative coding gene models, mapping Riboseq reads to these models, and computing 3bp periodicity preference, by taking Arabidopsis thaliana as an example. Refer the [environment setting](General-setup) if needed.
+This document describes steps from extracting representative coding gene models, mapping Riboseq reads to these models, and computing 3bp periodicity preference, by taking Arabidopsis thaliana as an example. All programs and scripts can be available by following the [environment setting](General-setup).
 
 ### Extract representative coding sequences
 
@@ -164,7 +164,7 @@ ubuntu@ubuntu20:~$ preindex.pl araport.coding.rep.fasta
 ubuntu@ubuntu20:~$ bowtie2-build araport.coding.rep.fasta araport.coding.rep
 ```
 
-In this case, we have four FASTA files of Riboseq reads: `root-ctr-0h-r1.fasta`, `root-ctr-0h-r2.fasta`, `shoot-ctr-0h-r1.fasta`, and `shoot-ctr-0h-r2.fasta`. They were all preprocessed by removing reads mapping to undesired non-coding genes. The following perl one-liner was applied to generate `Mapping.pl` commands that utilizes bowtie2 for mapping.
+In this case, we have four FASTA files of Riboseq reads: `root-ctr-0h-r1.fasta`, `root-ctr-0h-r2.fasta`, `shoot-ctr-0h-r1.fasta`, and `shoot-ctr-0h-r2.fasta`. They were all adapter removed and filtered by removing reads mapping to undesired non-coding genes. The following perl one-liner was applied to generate `Mapping.pl` commands that utilizes bowtie2 for mapping. Remember to remove the sharp mark to actual execute the commands.
 ```
 ubuntu@ubuntu20:~$ ls root*.fasta shoot*.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.repCoding.bam MappingBowtie.pl -target araport.coding.rep -p 8 -k 30 --gbar 51 --sensitive -ID 0.95"; print "\nCMD: $cmd\n"; #system $cmd'
 
@@ -176,7 +176,46 @@ CMD: Mapping.pl x shoot-ctr-0h-r1.fasta shoot-ctr-0h-r1.repCoding.bam MappingBow
 
 CMD: Mapping.pl x shoot-ctr-0h-r2.fasta shoot-ctr-0h-r2.repCoding.bam MappingBowtie.pl -target araport.coding.rep -p 8 -k 30 --gbar 51 --sensitive -ID 0.95
 ```
-(remove the sharp symbol for actual executing the commands)
+Important options in these commands:
+1. `-p 8`: a bowtie2 option so that 8 threads will be used (as we performed this entire example in a VM with 8 vCPUs).
+2. `-k 30`: a bowtie2 option so that at most 30 alignments will be reported for one read. Note that bowtie2 will tend to report only one alignment per reads if without this setting.
+3. `--gbar 51`: a bowtie2 option for disallowing creating any gaps in first 51bps of reads. Our maximum input read length is less than this number so there should be no gaps in all alignments.
+4. `--sensitive`: a preset bowtie2 option for sensitively making alignments
+5. `-ID 0.95`: an output controlling option of our `Mapping.pl`. This is to remove output alignments with identity (#matches/read length) less than 0.95.
 
+To further make sure that all counted reads were unambiguously mapped to representative coding models. We used java program `misc.AlignmentFilter2` to pick best alignments for all reads (`-filter top true`) and filter out reads with multiple best alignments (`-filter uniq true`). Remember to remove the sharp mark to actual execute the commands.
+```
+ubuntu@ubuntu20:~$ ls *.repCoding.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -quiet true -filter top true -filter uniq true | samtools view -Sbo $1.topUniq.bam -T araport.coding.rep.fasta /dev/stdin"; print "\nCMD: $cmd\n"; #system $cmd'
+
+CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAM root-ctr-0h-r1.repCoding.bam -O /dev/stdout -quiet true -filter top true -filter uniq true | samtools view -Sbo root-ctr-0h-r1.topUniq.bam -T araport.coding.rep.fasta /dev/stdin
+
+CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAM root-ctr-0h-r2.repCoding.bam -O /dev/stdout -quiet true -filter top true -filter uniq true | samtools view -Sbo root-ctr-0h-r2.topUniq.bam -T araport.coding.rep.fasta /dev/stdin
+
+CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAM shoot-ctr-0h-r1.repCoding.bam -O /dev/stdout -quiet true -filter top true -filter uniq true | samtools view -Sbo shoot-ctr-0h-r1.topUniq.bam -T araport.coding.rep.fasta /dev/stdin
+
+CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAM shoot-ctr-0h-r2.repCoding.bam -O /dev/stdout -quiet true -filter top true -filter uniq true | samtools view -Sbo shoot-ctr-0h-r2.topUniq.bam -T araport.coding.rep.fasta /dev/stdin
+```
+
+To compute Riboseq footprints in 1bp resolution, a common practice is to count exactly one specific point of all reads. For example, 15th base-pairs of all reads were adopted for computing read mapping distribution to UTR and CDS regions in [PMID:24179124]:(https://doi.org/10.1105/tpc.113.114769). In this example, we took the 13th base-pairs. The process is a pipeline of BAM => SAM => `SamPointize.pl` => BAM.
+```
+ubuntu@ubuntu20:~$ ls *.topUniq.bam | perl -ne 'chomp; /(.+?)\./; $cmd="samtools view $_ | SamPointize.pl -s 13 /dev/stdin | samtools view -Sbo $1.point.bam -T araport.coding.rep.fasta /dev/stdin"; print "\nCMD: $cmd\n"; #system $cmd'
+
+CMD: samtools view root-ctr-0h-r1.topUniq.bam | SamPointize.pl -s 13 /dev/stdin | samtools view -Sbo root-ctr-0h-r1.point.bam -T araport.coding.rep.fasta /dev/stdin
+
+CMD: samtools view root-ctr-0h-r2.topUniq.bam | SamPointize.pl -s 13 /dev/stdin | samtools view -Sbo root-ctr-0h-r2.point.bam -T araport.coding.rep.fasta /dev/stdin
+
+CMD: samtools view shoot-ctr-0h-r1.topUniq.bam | SamPointize.pl -s 13 /dev/stdin | samtools view -Sbo shoot-ctr-0h-r1.point.bam -T araport.coding.rep.fasta /dev/stdin
+
+CMD: samtools view shoot-ctr-0h-r2.topUniq.bam | SamPointize.pl -s 13 /dev/stdin | samtools view -Sbo shoot-ctr-0h-r2.point.bam -T araport.coding.rep.fasta /dev/stdin
+```
+The option `-s 13` is to take the 13th base-pair in the alignments (following read orientation) as the only mapping base-pair in the output alignments.
+
+```
+ubuntu@ubuntu20:~$ samtools view root-ctr-0h-r1.topUniq.bam | head -1
+HWI-ST615:762:H9PFHADXX:1:1101:1189:92557_1:N:0:TTAGGC  0       AT5G49720.1     1188    255     29M     *       0       0       TNGTGCTAAGGTGGTGTATCAGTTTGGAA   IIIIIIIIIIIIIIIIIIIIIIIIIIIII        MD:Z:1G27       XG:i:0  NM:i:1  XM:i:1  XN:i:0  XO:i:0  AS:i:-1 YT:Z:UU
+
+ubuntu@ubuntu20:~$ samtools view root-ctr-0h-r1.point.bam | head -1
+HWI-ST615:762:H9PFHADXX:1:1101:1189:92557_1:N:0:TTAGGC  0       AT5G49720.1     1200    255     1M      *       0       0       G       I
+```
 
 (not finished)
