@@ -281,4 +281,45 @@ perl -ne '
 '
 ```
 
-(not finished)
+### Appendix: a perl one-liner for read length distribution
+
+Supposed that cleaned Riboseq reads were saved in FASTQ format and compressed in `*.gz` files. The following perl one-liner can used to compute read length distribution of all files.
+
+```
+ubuntu@ubuntu20:~$ ls *.gz | perl -ne 'chomp; /(.+?)\./; print "!!!FILE: $1\n"; system "gzip -dc $_"' | perl -ne 'chomp; if(/^!!!FILE: (\S+)/){ $cnt=0; $f=$1; $files{$f}=1 }else{ $cnt++; if(($cnt%4)==2){ s/^\s+|\s+$//g; $hash{length($_)}{$f}++ } } if(eof){ for $f (sort keys %files){ print "\t$f" } print "\n"; for $len (sort {$a<=>$b} keys %hash){ print "$len"; for $f (sort keys %files){ if(exists $hash{$len}{$f}){ print "\t$hash{$len}{$f}" }else{ print "\t0" } } print "\n" } }' | less
+        root-ctr-0h-r1  root-ctr-0h-r2  shoot-ctr-0h-r1 shoot-ctr-0h-r2
+15      0       1509    0       802
+16      0       3511    0       2092
+17      0       4815    0       4725
+18      0       5887    0       7212
+19      0       6926    0       7511
+20      23789   13131   18681   9551
+21      57060   38401   42113   24438
+22      81405   75339   64279   37983
+23      112457  131009  113117  123383
+24      322571  273205  208608  127738
+25      622358  618208  446363  185290
+26      2402146 1087920 785581  269089
+27      4216948 3042870 1258728 512239
+28      5425997 4826210 3080591 1356950
+29      4802262 5300209 4904951 3475938
+30      9117234 9185777 8025603 5354937
+31      12669476        12426514        12204871        9254776
+32      10271297        12536049        8844096 6899578
+33      4059393 8401201 9179076 7758248
+34      1950254 5177039 5176473 7126098
+35      943215  2270547 2768890 5014734
+36      561691  1325082 1409064 3149693
+37      313184  562394  641187  1397641
+38      92463   232682  329648  561905
+39      23505   52484   155155  473897
+40      7802    17128   49005   104359
+41      3284    4154    22703   23051
+42      1588    1905    5235    6097
+43      737     875     2059    4596
+44      372     330     893     2380
+45      218     124     600     945
+46      150     52      491     317
+47      66      19      347     183
+48      16      8       59      46
+```
