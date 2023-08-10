@@ -221,7 +221,7 @@ In so doing, the mapping start position in the SAM records are exactly the posit
 
 ### 3bp periodicity preference
 
-With pointized Riboseq alignments in `*.point.bam` and 5UTR/CDS/3UTR lengths in `araport11.mRNA.region.lengths`, we can compute read accumulation at 0th, 1th, and 2th bps of every 3 base-pairs for 5UTR, CDS and 3UTR.
+With pointized Riboseq alignments in `*.point.bam` and 5UTR/CDS/3UTR lengths in `araport11.mRNA.region.lengths`, we can compute read accumulation at 0th, 1th, and 2th bps of every 3 base-pair for 5UTR, CDS and 3UTR.
 ```
 ubuntu@ubuntu20:~$ ls *.point.bam | perl -ne 'chomp; /(.+?)\./; print "!!!FILE: $1\n"; system "samtools view $_"' | perl -ne 'if($.==1){ open(FILE,"<araport11.mRNA.region.lengths"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $id=shift @s; push @{$lenHash{$id}}, @s; } close FILE; } if(/^!!!FILE: (\S+)/){ $f=$1 }else{ @t=split; @len=@{$lenHash{$t[2]}}; $class=""; if($t[3]<=$len[0]){ $class="5utr"; $mod=$t[3]%3 }elsif($len[0]+1<=$t[3] && $t[3]<=$len[0]+51){ $class="cds"; $mod=($t[3]-$len[0]-1)%3 }elsif($len[0]+$len[1]+1<=$t[3] && $t[3]<=$len[0]+$len[1]+51){ $class="3utr"; $mod=($t[3]-$len[0]-$len[1]-1)%3 } $hash{"$f\t$class"}{$mod}++ if $class ne "" } if(eof STDIN){ for $k1 (sort keys %hash){ print "$k1\t$hash{$k1}{0}\t$hash{$k1}{1}\t$hash{$k1}{2}\n" } }'
 root-ctr-0h-r1  3utr    581     645     458
@@ -237,7 +237,7 @@ shoot-ctr-0h-r2 3utr    521     380     362
 shoot-ctr-0h-r2 5utr    18044   14234   17692
 shoot-ctr-0h-r2 cds     32442   19089   30278
 ```
-It is observed that for CDS region, 0th bps of every 3 base-pairs has significantly more reads than 1th and 2th bps, compared to other regions.
+It is observed that for CDS region, 0th bps of all 3 base-pair has significantly more reads than 1th and 2th bps, compared to other regions.
 
 Explanation of the perl one-liner:
 ```
@@ -270,7 +270,7 @@ perl -ne '
 			$class="cds"; $mod=($t[3]-$len[0]-1)%3 
 		}elsif($len[0]+$len[1]+1<=$t[3] && $t[3]<=$len[0]+$len[1]+51){  # the point is in first 51bps of 3UTR
 			$class="3utr"; $mod=($t[3]-$len[0]-$len[1]-1)%3 
-		}                                               # $mod for position of every 3 base-pairs
+		}                                               # $mod for position of every 3 base-pair
 		$hash{"$f\t$class"}{$mod}++ if $class ne ""     # add count for corresponding file and region
 	} 
 	if(eof STDIN){                # when read last line from the input, this block works only once
