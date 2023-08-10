@@ -217,5 +217,10 @@ HWI-ST615:762:H9PFHADXX:1:1101:1189:92557_1:N:0:TTAGGC  0       AT5G49720.1     
 ubuntu@ubuntu20:~$ samtools view root-ctr-0h-r1.point.bam | head -1
 HWI-ST615:762:H9PFHADXX:1:1101:1189:92557_1:N:0:TTAGGC  0       AT5G49720.1     1200    255     1M      *       0       0       G       I
 ```
+In so doing, the mapping start position in the SAM records are exactly the positions of 13th base-pairs of mapped reads.
+
+### 3bp periodicity preference
+
+
 
 (not finished)
