@@ -242,6 +242,43 @@ Some Excel operation can give us the following plot, which shows a 3bp periodici
 
 Explanation of the perl one-liner:
 ```
+ls *.point.bam |                      # for every pointized BAM file
+perl -ne '
+	chomp; 
+	/(.+?)\./; 
+	print "!!!FILE: $1\n";        # print a special mark (!!!FILE:) and file label
+	system "samtools view $_"     # print pointized SAM records
+' | perl -ne '
+	if($.==1){                    # when read first line from the input, this block works only once
+		open(FILE,"<araport11.mRNA.region.lengths"); 
+		while($line=<FILE>){ 
+			chomp $line; 
+			@s=split(/\s+/,$line); 
+			$id=shift @s; 
+			push @{$lenHash{$id}}, @s;  # save 5UTR/CDS/3UTR region lengths into hash %lenHash
+		} 
+		close FILE; 
+	} 
+	if(/^!!!FILE: (\S+)/){ 
+		$f=$1                               # store label information if see the special mark
+	}else{ 
+		@t=split;                           # $t[2] is representative model ID $t[3] for the mapping position
+		@len=@{$lenHash{$t[2]}};            # retrieve region lengths from %lenHash
+		if($len[0]<=$t[3] && $t[3]<=$len[0]+51){  # the point is in 1+first 51bps of CDS
+			$hash{$f}{$t[3]-$len[0]}++        # $t[3]-$len[0]==0 => the base-pair in front of CDS
+		} 
+	} 
+	if(eof STDIN){                # when read last line from the input, this block works only once
+		for $f (sort keys %hash){ print "\t$f" } print "\n";  # output header
+		for $x (0..51){                                       # for positions 0, 1, 2, ... 51
+			print "$x"; 
+			for $f (sort keys %hash){ 
+				print "\t$hash{$f}{$x}"    # output read accumulation for each sample
+			} 
+			print "\n"; 
+		} 
+	}
+' > CDS.acc.xls                       # this file can be opened by Excel as it is actually a tsv file
 ```
 
 ### Positional preference in 3bp periodicity
@@ -284,7 +321,7 @@ perl -ne '
 		close FILE; 
 	} 
 	if(/^!!!FILE: (\S+)/){ 
-		$f=$1                 # store label information if see the special mark
+		$f=$1                               # store label information if see the special mark
 	}else{ 
 		@t=split;                           # $t[2] is representative model ID $t[3] for the mapping position
 		@len=@{$lenHash{$t[2]}};            # retrieve region lengths from %lenHash
