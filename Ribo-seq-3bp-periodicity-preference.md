@@ -221,20 +221,21 @@ In so doing, the mapping start position in the SAM records are exactly the posit
 
 ### 3bp periodicity preference
 
+
 ```
-ubuntu@ubuntu20:~$ ls *.point.bam | perl -ne 'chomp; /(.+?)\./; print "!!!FILE: $1\n"; system "samtools view $_"' | perl -ne 'if($.==1){ open(FILE,"<araport11.mRNA.region.lengths"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $id=shift @s; push @{$lenHash{$id}}, @s; } close FILE; } if(/^!!!FILE: (\S+)/){ $f=$1 }else{ @t=split; @len=@{$lenHash{$t[2]}}; if($t[3]<=$len[0]){ $class="5utr"; $mod=$t[3]%3 }elsif($t[3]<=($len[0]+$len[1])){ $class="cds"; $mod=($t[3]-$len[0]-1)%3 }else{ $class="3utr"; $mod=($t[3]-$len[0]-$len[1]-1)%3 } $hash{"$f\t$class"}{$mod}++ } if(eof STDIN){ for $k1 (sort keys %hash){ print "$k1\t$hash{$k1}{0}\t$hash{$k1}{1}\t$hash{$k1}{2}\n" } }'
-root-ctr-0h-r1  3utr    2892    16852   1661
+ubuntu@ubuntu20:~$ ls *.point.bam | perl -ne 'chomp; /(.+?)\./; print "!!!FILE: $1\n"; system "samtools view $_"' | perl -ne 'if($.==1){ open(FILE,"<araport11.mRNA.region.lengths"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $id=shift @s; push @{$lenHash{$id}}, @s; } close FILE; } if(/^!!!FILE: (\S+)/){ $f=$1 }else{ @t=split; @len=@{$lenHash{$t[2]}}; $class=""; if($t[3]<=$len[0]){ $class="5utr"; $mod=$t[3]%3 }elsif($len[0]+1<=$t[3] && $t[3]<=$len[0]+51){ $class="cds"; $mod=($t[3]-$len[0]-1)%3 }elsif($len[0]+$len[1]+1<=$t[3] && $t[3]<=$len[0]+$len[1]+51){ $class="3utr"; $mod=($t[3]-$len[0]-$len[1]-1)%3 } $hash{"$f\t$class"}{$mod}++ if $class ne "" } if(eof STDIN){ for $k1 (sort keys %hash){ print "$k1\t$hash{$k1}{0}\t$hash{$k1}{1}\t$hash{$k1}{2}\n" } }'
+root-ctr-0h-r1  3utr    581     645     458
 root-ctr-0h-r1  5utr    14039   10580   11301
-root-ctr-0h-r1  cds     1433717 1001564 752038
-root-ctr-0h-r2  3utr    3242    4107    1005
+root-ctr-0h-r1  cds     48342   25104   16084
+root-ctr-0h-r2  3utr    450     493     276
 root-ctr-0h-r2  5utr    17086   8531    11170
-root-ctr-0h-r2  cds     928588  486328  599167
-shoot-ctr-0h-r1 3utr    3666    14338   1798
+root-ctr-0h-r2  cds     28842   11148   11963
+shoot-ctr-0h-r1 3utr    732     632     448
 shoot-ctr-0h-r1 5utr    21116   18949   21828
-shoot-ctr-0h-r1 cds     1528197 703988  1494830
-shoot-ctr-0h-r2 3utr    4760    12281   1579
+shoot-ctr-0h-r1 cds     72020   22276   43475
+shoot-ctr-0h-r2 3utr    521     380     362
 shoot-ctr-0h-r2 5utr    18044   14234   17692
-shoot-ctr-0h-r2 cds     790550  686990  1116773
+shoot-ctr-0h-r2 cds     32442   19089   30278
 ```
 
 
