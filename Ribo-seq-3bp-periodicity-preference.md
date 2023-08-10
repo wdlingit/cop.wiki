@@ -240,20 +240,20 @@ shoot-ctr-0h-r2 cds     32442   19089   30278
 
 Explanation of the perl one-liner:
 ```
-ls *.point.bam | 
+ls *.point.bam |                      # for every pointized BAM file
 perl -ne '
 	chomp; 
 	/(.+?)\./; 
-	print "!!!FILE: $1\n"; 
-	system "samtools view $_"
+	print "!!!FILE: $1\n";        # print a special mark (!!!FILE:) and file label
+	system "samtools view $_"     # print pointized SAM records
 ' | perl -ne '
-	if($.==1){ 
+	if($.==1){                    # when read first line from the input, this block works only once
 		open(FILE,"<araport11.mRNA.region.lengths"); 
 		while($line=<FILE>){ 
 			chomp $line; 
 			@s=split(/\s+/,$line); 
 			$id=shift @s; 
-			push @{$lenHash{$id}}, @s; 
+			push @{$lenHash{$id}}, @s;  # save 5UTR/CDS/3UTR region lengths into hash %lenHash
 		} 
 		close FILE; 
 	} 
