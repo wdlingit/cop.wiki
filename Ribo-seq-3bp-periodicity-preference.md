@@ -1,4 +1,4 @@
-This document describes steps from extracting representative coding gene models, mapping Riboseq reads to these models, and computing 3bp periodicity preference, by taking Arabidopsis thaliana as an example. All programs and scripts can be available by following the [environment setting](General-setup).
+This document describes steps from extracting sequences of coding gene representative models, mapping Riboseq reads to these representative sequences, and computing 3bp periodicity preference, by taking Arabidopsis thaliana as an example. All programs and scripts are available by following the [environment setting](General-setup).
 
 ### Extract representative coding sequences
 
@@ -23,7 +23,7 @@ AT1G58430       AT1G58430.1
 AT1G72290       AT1G72290.1
 ```
 
-On the other hand, we extracted coding region coordinates of coding genes of the Araport11 annotation and identified models with longest coding regions for each gene.
+On the other hand, we extracted coding region coordinates of coding gene models of Araport11 and identified models with longest coding regions for each gene.
 ```
 ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.ModelCGFF -GFF3 Araport11_GFF3_genes_transposons.201606.gff -GRE gene mRNA CDS -O Araport.mRNA_CDS
 ID attribute (-idAttr) not assigned, using default: ID
@@ -75,7 +75,7 @@ ubuntu@ubuntu20:~$ wc -l Araport11.rep? Araport11.CDS.rep
   82872 total
 ```
 
-To extract representative coding sequences (including UTRs), we extracted exon regions of all mRNAs and then extracted the _coding representative_ part according to `Araport11.CDS.rep`.
+To extract representative coding sequences (including UTRs), we extracted exon regions of all mRNAs and then extracted the _coding representative_ part using `Araport11.CDS.rep`.
 ```
 ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport.mrna.model -GE mRNA five_prime_UTR:CDS:three_prime_UTR                                ID attribute (-idAttr) not assigned, using default: ID
 parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
@@ -95,12 +95,12 @@ ubuntu@ubuntu20:~$ grep ">" araport.coding.rep.model | wc -l
 27655
 ```
 
-Afterward, apply `SeqGen.pl` with TAIR10 genome FASTA and `araport.coding.rep.model` (coordinates of exon regions of representative coding models) to extract the sequences.
+Afterward, applied `SeqGen.pl` with TAIR10 genome FASTA and `araport.coding.rep.model` (coordinates of exon regions of representative coding models) to extract representative coding sequences.
 ```
 ubuntu@ubuntu20:~$ SeqGen.pl araport.coding.rep.fasta TAIR10_chr_all.fas araport.coding.rep.model
 ```
 
-### Identify CDS regions inside representative coding models
+### Locate CDS regions inside representative coding sequences
 
 We used the following three commands to extract coordinates of CDS, 5UTR, and 3UTR in the genome. In so doing, we can then infer lengths of these regions in the representative coding sequences.
 ```
@@ -155,9 +155,9 @@ AT1G01030.2     613     1008    215
 AT1G01040.1     398     5730    148
 ```
 
-### Map Riboseq reads to representative coding models and pointize alignments
+### Map Riboseq reads to representative coding sequences and pointize alignments
 
-`preindex.pl` was used to build necessary index files for samtools and some Bio Perl modules. `bowtie2-build` was used to build bowtie2 index for mapping Riboseq reads using bowtie2.
+`preindex.pl` was used to build necessary index files for samtools and some BioPerl modules. `bowtie2-build` was used to build bowtie2 index for mapping Riboseq reads using bowtie2.
 ```
 ubuntu@ubuntu20:~$ preindex.pl araport.coding.rep.fasta
 
@@ -178,10 +178,10 @@ CMD: Mapping.pl x shoot-ctr-0h-r2.fasta shoot-ctr-0h-r2.repCoding.bam MappingBow
 ```
 Important options in these commands:
 1. `-p 8`: a bowtie2 option so that 8 threads will be used (as we performed this entire example in a VM with 8 vCPUs).
-2. `-k 30`: a bowtie2 option so that at most 30 alignments will be reported for one read. Note that bowtie2 will tend to report only one alignment per reads if without this setting.
-3. `--gbar 51`: a bowtie2 option for disallowing creating any gaps in first 51bps of reads. Our maximum input read length is less than this number so there should be no gaps in all alignments.
-4. `--sensitive`: a preset bowtie2 option for sensitively making alignments
-5. `-ID 0.95`: an output controlling option of our `Mapping.pl`. This is to remove output alignments with identity (#matches/read length) less than 0.95.
+1. `-k 30`: a bowtie2 option so that at most 30 alignments will be reported for one read. Note that bowtie2 will tend to report only one alignment per reads if without this setting.
+1. `--gbar 51`: a bowtie2 option for disallowing creating any gaps in first 51bps of reads. Our maximum input read length is less than this number so there should be no gaps in all alignments.
+1. `--sensitive`: a preset bowtie2 option for sensitively making alignments
+1. `-ID 0.95`: an output controlling option of `Mapping.pl`. This is to remove output alignments with identity (#matches/read length) less than 0.95.
 
 To further make sure that all counted reads were unambiguously mapped to representative coding models. We used java program `misc.AlignmentFilter2` to pick best alignments for all reads (`-filter top true`) and filter out reads with multiple best alignments (`-filter uniq true`). Remember to remove the sharp mark to actual execute the commands.
 ```
@@ -221,7 +221,7 @@ In so doing, the mapping start position in the SAM records are exactly the posit
 
 ### 3bp periodicity preference
 
-
+With pointized Riboseq alignments in `*.point.bam` and 5UTR/CDS/3UTR lengths in `araport11.mRNA.region.lengths`, we can compute read accumulation at 0th, 1th, and 2th bps of every 3 base-pairs for 5UTR, CDS and 3UTR.
 ```
 ubuntu@ubuntu20:~$ ls *.point.bam | perl -ne 'chomp; /(.+?)\./; print "!!!FILE: $1\n"; system "samtools view $_"' | perl -ne 'if($.==1){ open(FILE,"<araport11.mRNA.region.lengths"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $id=shift @s; push @{$lenHash{$id}}, @s; } close FILE; } if(/^!!!FILE: (\S+)/){ $f=$1 }else{ @t=split; @len=@{$lenHash{$t[2]}}; $class=""; if($t[3]<=$len[0]){ $class="5utr"; $mod=$t[3]%3 }elsif($len[0]+1<=$t[3] && $t[3]<=$len[0]+51){ $class="cds"; $mod=($t[3]-$len[0]-1)%3 }elsif($len[0]+$len[1]+1<=$t[3] && $t[3]<=$len[0]+$len[1]+51){ $class="3utr"; $mod=($t[3]-$len[0]-$len[1]-1)%3 } $hash{"$f\t$class"}{$mod}++ if $class ne "" } if(eof STDIN){ for $k1 (sort keys %hash){ print "$k1\t$hash{$k1}{0}\t$hash{$k1}{1}\t$hash{$k1}{2}\n" } }'
 root-ctr-0h-r1  3utr    581     645     458
@@ -238,5 +238,46 @@ shoot-ctr-0h-r2 5utr    18044   14234   17692
 shoot-ctr-0h-r2 cds     32442   19089   30278
 ```
 
+Explanation of the perl one-liner:
+```
+ls *.point.bam | 
+perl -ne '
+	chomp; 
+	/(.+?)\./; 
+	print "!!!FILE: $1\n"; 
+	system "samtools view $_"
+' | perl -ne '
+	if($.==1){ 
+		open(FILE,"<araport11.mRNA.region.lengths"); 
+		while($line=<FILE>){ 
+			chomp $line; 
+			@s=split(/\s+/,$line); 
+			$id=shift @s; 
+			push @{$lenHash{$id}}, @s; 
+		} 
+		close FILE; 
+	} 
+	if(/^!!!FILE: (\S+)/){ 
+		$f=$1 
+	}else{ 
+		@t=split; 
+		@len=@{$lenHash{$t[2]}}; 
+		$class=""; 
+		if($t[3]<=$len[0]){ 
+			$class="5utr"; $mod=$t[3]%3 
+		}elsif($len[0]+1<=$t[3] && $t[3]<=$len[0]+51){ 
+			$class="cds"; $mod=($t[3]-$len[0]-1)%3 
+		}elsif($len[0]+$len[1]+1<=$t[3] && $t[3]<=$len[0]+$len[1]+51){ 
+			$class="3utr"; $mod=($t[3]-$len[0]-$len[1]-1)%3 
+		} 
+		$hash{"$f\t$class"}{$mod}++ if $class ne "" 
+	} 
+	if(eof STDIN){ 
+		for $k1 (sort keys %hash){ 
+			print "$k1\t$hash{$k1}{0}\t$hash{$k1}{1}\t$hash{$k1}{2}\n" 
+		} 
+	}
+'
+```
 
 (not finished)
