@@ -219,9 +219,30 @@ HWI-ST615:762:H9PFHADXX:1:1101:1189:92557_1:N:0:TTAGGC  0       AT5G49720.1     
 ```
 In so doing, the mapping start position in the SAM records are exactly the positions of 13th base-pairs of mapped reads.
 
-### 3bp periodicity preference
+### 3bp periodicity plots
 
-With pointized Riboseq alignments in `*.point.bam` and 5UTR/CDS/3UTR lengths in `araport11.mRNA.region.lengths`, we can compute read accumulation at 0th, 1th, and 2th bps of every 3 base-pair for 5UTR, CDS and 3UTR.
+With pointized Riboseq alignments in `*.point.bam` and 5UTR/CDS/3UTR lengths in `araport11.mRNA.region.lengths`, we can compute read accumulation at every position in the beginning of CDS regions.
+```
+ubuntu@ubuntu20:~$ ls *.point.bam | perl -ne 'chomp; /(.+?)\./; print "!!!FILE: $1\n"; system "samtools view $_"' | perl -ne 'if($.==1){ open(FILE,"<araport11.mRNA.region.lengths"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $id=shift @s; push @{$lenHash{$id}}, @s; } close FILE; } if(/^!!!FILE: (\S+)/){ $f=$1 }else{ @t=split; @len=@{$lenHash{$t[2]}}; if($len[0]<=$t[3] && $t[3]<=$len[0]+51){ $hash{$f}{$t[3]-$len[0]}++ } } if(eof STDIN){ for $f (sort keys %hash){ print "\t$f" } print "\n"; for $x (0..51){ print "$x"; for $f (sort keys %hash){ print "\t$hash{$f}{$x}" } print "\n"; } }' > CDS.acc.xls
+
+ubuntu@ubuntu20:~$ head CDS.acc.xls
+        root-ctr-0h-r1  root-ctr-0h-r2  shoot-ctr-0h-r1 shoot-ctr-0h-r2
+0       4189    2667    13976   7524
+1       14724   7762    21429   7762
+2       5925    1964    2751    1665
+3       1585    918     4364    2536
+4       2217    1320    4455    1869
+5       1061    543     1219    946
+6       807     528     2856    1813
+7       1986    1247    3964    1680
+8       975     500     1508    1432
+```
+Some Excel operation can give us the following plot, which shows a 3bp periodicity along the CDS region.
+![Riboseq 3bp periodicity](https://github.com/wdlingit/cop/blob/main/pic/Riboseq_3bp.png)
+
+### Positional preference in 3bp periodicity
+
+Again, with pointized Riboseq alignments in `*.point.bam` and 5UTR/CDS/3UTR lengths in `araport11.mRNA.region.lengths`, we can compute read accumulation at 0th, 1th, and 2th bps of every 3 base-pair for 5UTR, CDS and 3UTR.
 ```
 ubuntu@ubuntu20:~$ ls *.point.bam | perl -ne 'chomp; /(.+?)\./; print "!!!FILE: $1\n"; system "samtools view $_"' | perl -ne 'if($.==1){ open(FILE,"<araport11.mRNA.region.lengths"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $id=shift @s; push @{$lenHash{$id}}, @s; } close FILE; } if(/^!!!FILE: (\S+)/){ $f=$1 }else{ @t=split; @len=@{$lenHash{$t[2]}}; $class=""; if($t[3]<=$len[0]){ $class="5utr"; $mod=$t[3]%3 }elsif($len[0]+1<=$t[3] && $t[3]<=$len[0]+51){ $class="cds"; $mod=($t[3]-$len[0]-1)%3 }elsif($len[0]+$len[1]+1<=$t[3] && $t[3]<=$len[0]+$len[1]+51){ $class="3utr"; $mod=($t[3]-$len[0]-$len[1]-1)%3 } $hash{"$f\t$class"}{$mod}++ if $class ne "" } if(eof STDIN){ for $k1 (sort keys %hash){ print "$k1\t$hash{$k1}{0}\t$hash{$k1}{1}\t$hash{$k1}{2}\n" } }'
 root-ctr-0h-r1  3utr    581     645     458
