@@ -258,21 +258,21 @@ perl -ne '
 		close FILE; 
 	} 
 	if(/^!!!FILE: (\S+)/){ 
-		$f=$1 
+		$f=$1                 # store label information if see the special mark
 	}else{ 
-		@t=split; 
-		@len=@{$lenHash{$t[2]}}; 
+		@t=split;                           # $t[2] is representative model ID $t[3] for the mapping position
+		@len=@{$lenHash{$t[2]}};            # retrieve region lengths from %lenHash
 		$class=""; 
-		if($t[3]<=$len[0]){ 
+		if($t[3]<=$len[0]){                 # the point is in 5UTR
 			$class="5utr"; $mod=$t[3]%3 
-		}elsif($len[0]+1<=$t[3] && $t[3]<=$len[0]+51){ 
+		}elsif($len[0]+1<=$t[3] && $t[3]<=$len[0]+51){  # the point is in first 51bps of CDS
 			$class="cds"; $mod=($t[3]-$len[0]-1)%3 
-		}elsif($len[0]+$len[1]+1<=$t[3] && $t[3]<=$len[0]+$len[1]+51){ 
+		}elsif($len[0]+$len[1]+1<=$t[3] && $t[3]<=$len[0]+$len[1]+51){  # the point is in first 51bps of 3UTR
 			$class="3utr"; $mod=($t[3]-$len[0]-$len[1]-1)%3 
-		} 
-		$hash{"$f\t$class"}{$mod}++ if $class ne "" 
+		}                                               # $mod for position of every 3 base-pairs
+		$hash{"$f\t$class"}{$mod}++ if $class ne ""     # add count for corresponding file and region
 	} 
-	if(eof STDIN){ 
+	if(eof STDIN){                # when read last line from the input, this block works only once
 		for $k1 (sort keys %hash){ 
 			print "$k1\t$hash{$k1}{0}\t$hash{$k1}{1}\t$hash{$k1}{2}\n" 
 		} 
