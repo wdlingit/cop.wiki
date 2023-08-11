@@ -208,7 +208,7 @@ CMD: samtools view shoot-ctr-0h-r1.topUniq.bam | SamPointize.pl -s 13 /dev/stdin
 
 CMD: samtools view shoot-ctr-0h-r2.topUniq.bam | SamPointize.pl -s 13 /dev/stdin | samtools view -Sbo shoot-ctr-0h-r2.point.bam -T araport.coding.rep.fasta /dev/stdin
 ```
-The option `-s 13` is to take the 13th base-pair in the alignments (following read orientation) as the only mapping base-pair in the output alignments.
+The option `-s 13` is to take the 13th base-pair in the reads (following read orientation) as the only mapping base-pair in the output alignments.
 
 ```
 ubuntu@ubuntu20:~$ samtools view root-ctr-0h-r1.topUniq.bam | head -1
