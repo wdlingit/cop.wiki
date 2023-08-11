@@ -196,7 +196,7 @@ CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1
 CMD: java -classpath /home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar misc.AlignmentFilter2 -M SAM shoot-ctr-0h-r2.repCoding.bam -O /dev/stdout -quiet true -filter top true -filter uniq true | samtools view -Sbo shoot-ctr-0h-r2.topUniq.bam -T araport.coding.rep.fasta /dev/stdin
 ```
 
-To compute Riboseq footprints in 1bp resolution, a common practice is to count exactly one specific point of all reads. For example, 15th base-pairs of all reads were adopted for computing read mapping distribution to UTR and CDS regions in [PMID:24179124]:(https://doi.org/10.1105/tpc.113.114769). In this example, we took the 13th base-pairs. The process is a pipeline of BAM => SAM => `SamPointize.pl` => BAM.
+To compute Riboseq footprints in 1bp resolution, a common practice is to count exactly one specific point of all reads. For example, 15th base-pairs of all reads were adopted for computing read mapping distribution in UTR and CDS regions in [PMID:24179124](https://doi.org/10.1105/tpc.113.114769). In this example, we took the 13th base-pairs. The process is a pipeline of BAM => SAM => `SamPointize.pl` => BAM.
 ```
 ubuntu@ubuntu20:~$ ls *.topUniq.bam | perl -ne 'chomp; /(.+?)\./; $cmd="samtools view $_ | SamPointize.pl -s 13 /dev/stdin | samtools view -Sbo $1.point.bam -T araport.coding.rep.fasta /dev/stdin"; print "\nCMD: $cmd\n"; #system $cmd'
 
