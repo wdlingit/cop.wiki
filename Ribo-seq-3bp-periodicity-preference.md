@@ -164,7 +164,7 @@ ubuntu@ubuntu20:~$ preindex.pl araport.coding.rep.fasta
 ubuntu@ubuntu20:~$ bowtie2-build araport.coding.rep.fasta araport.coding.rep
 ```
 
-In this case, we have four FASTA files of Riboseq reads: `root-ctr-0h-r1.fasta`, `root-ctr-0h-r2.fasta`, `shoot-ctr-0h-r1.fasta`, and `shoot-ctr-0h-r2.fasta`. They were all adapter removed and filtered by removing reads mapping to undesired non-coding genes. The following perl one-liner was applied to generate `Mapping.pl` commands that utilizes bowtie2 for mapping. Remember to remove the sharp mark to actual execute the commands.
+In this case, we have four FASTA files of Riboseq reads: `root-ctr-0h-r1.fasta`, `root-ctr-0h-r2.fasta`, `shoot-ctr-0h-r1.fasta`, and `shoot-ctr-0h-r2.fasta`. They were all adapter removed and filtered by removing reads mapping to undesired non-coding genes. The following perl one-liner was applied to generate `Mapping.pl` commands that utilize bowtie2 for mapping. Remember to remove the sharp mark to actual execute the commands.
 ```
 ubuntu@ubuntu20:~$ ls root*.fasta shoot*.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.repCoding.bam MappingBowtie.pl -target araport.coding.rep -p 8 -k 30 --gbar 51 --sensitive -ID 0.95"; print "\nCMD: $cmd\n"; #system $cmd'
 
