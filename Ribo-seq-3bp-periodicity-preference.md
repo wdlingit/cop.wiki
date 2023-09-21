@@ -77,7 +77,8 @@ ubuntu@ubuntu20:~$ wc -l Araport11.rep? Araport11.CDS.rep
 
 To extract representative coding sequences (including UTRs), we extracted exon regions of all mRNAs and then extracted the _coding representative_ part using `Araport11.CDS.rep`.
 ```
-ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport.mrna.model -GE mRNA five_prime_UTR:CDS:three_prime_UTR                                ID attribute (-idAttr) not assigned, using default: ID
+ubuntu@ubuntu20:~$ java -classpath /home/ubuntu/Tools/rackJ/rackj.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O araport.mrna.model -GE mRNA five_prime_UTR:CDS:three_prime_UTR
+ID attribute (-idAttr) not assigned, using default: ID
 parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
 program: CanonicalGFF
 input GFF file (-I): Araport11_GFF3_genes_transposons.201606.gff
