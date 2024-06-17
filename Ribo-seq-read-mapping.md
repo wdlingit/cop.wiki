@@ -55,12 +55,12 @@ Running the setup script riboFMC/setup.pl. Since java, bowtie2, samtools and per
 	You may install it via intalling bioperl
 
 	riboFMC/db/TAIR10_chr_all.fas not existing or incorrect
-	Enter "yes" to download from TAIR or Ctrl-C to exit
+	Enter "yes" to download from Ensembl or Ctrl-C to exit
 	^C
 
 	ubuntu@test:~$ sudo apt install openjdk-11-jre-headless bowtie2 samtools bioperl
 
-Running the setup script again. This time no messages saying something not installed. Enter "yes" to download TAIR10 genome sequences from TAIR FTP site. Note that the downloaded version is "TAIR10" but not "TAIR10.1".
+Running the setup script again. This time no messages saying something not installed. Enter "yes" to download TAIR10 genome sequences from Ensembl FTP site. Note that the downloaded version is "TAIR10" but not "TAIR10.1".
 
 	ubuntu@test:~$ tsocks riboFMC/setup.pl
 	Base directory: riboFMC
@@ -74,10 +74,8 @@ Running the setup script again. This time no messages saying something not insta
 	checking perl module Bio::DB::Fasta...
 
 	riboFMC/db/TAIR10_chr_all.fas not existing or incorrect
-	Enter "yes" to download from TAIR or Ctrl-C to exit
+	Enter "yes" to download from Ensembl or Ctrl-C to exit
 	yes
-	(...)
-	Downloaded: 7 files, 116M in 14s (8.49 MB/s)
 	Fixing sequence headers...done
 	build FASTA index...done
 
