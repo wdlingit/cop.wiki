@@ -2,6 +2,8 @@ Methods and wrap scripts described here are specifically for Arabidopsis thelian
 
 Please raise an issue if there is any questions.
 
+NOTE: by date 20240617, a minor modification on downloading TAIR10 genome assembly was done that the download source was changed to Ensembl.
+
 ### Files
 
 1. wrap scripts, java programs, and prebuild bowtie2 index files for Arabidopsis theliana (TAIR10 genome + 2016ver Araport11 annotation): [riboFMC.tar.gz](https://maccu.project.sinica.edu.tw/20230330/riboFMC.tar.gz)
