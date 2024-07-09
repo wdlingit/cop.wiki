@@ -22,6 +22,7 @@ AT1G09210       AT1G09210.1
 AT1G58430       AT1G58430.1
 AT1G72290       AT1G72290.1
 ```
+*NOTE*: TAIR recently (2024) updated their website. So the first `wget` command may not work with the given URL. Please go to TAIR website for downloading the file directly.
 
 On the other hand, we extracted coding region coordinates of coding gene models of Araport11 and identified models with longest coding regions for each gene.
 ```
