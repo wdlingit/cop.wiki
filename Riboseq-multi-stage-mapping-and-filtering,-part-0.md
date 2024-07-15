@@ -53,3 +53,60 @@ wdlin@comp02:~/testm$ grep ">" TAIR10_chr_all.fas
 >ChrM
 >ChrC
 ```
+
+### Extract transcriptome coordinates from the genome annotation
+
+For convenience, all above files were moved into a `DB` folder`. Our next step was to observe the organized *feature structure* inside the GFF3 file and extract genomic coordinates of the database transcriptome.
+
+```
+wdlin@HPC3:/RAID3/Projects/20221221_Schmidt/20221223_T1_T3/testDB$ java -classpath /home/wdlin/Project1/rackJ/rackj.jar misc.GffTree
+GFF filename (-I) not assigned
+wdlin@HPC3:/RAID3/Projects/20221221_Schmidt/20221223_T1_T3/testDB$ java -classpath /home/wdlin/Project1/rackJ/rackj.jar misc.GffTree -I Araport11_GFF3_genes_transposons.Jun2016.gff
+ID attribute (-idAttr) not assigned, using default: ID
+parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
+program: GffTree
+input GFF file (-I): Araport11_GFF3_genes_transposons.Jun2016.gff
+ID attribute (-idAttr): ID
+parent attribute list (-parentAttr): [Parent, Derives_from]
+
+wdlin@HPC3:/RAID3/Projects/20221221_Schmidt/20221223_T1_T3/testDB$ cat Araport11_GFF3_genes_transposons.Jun2016.gff.features
+GffRoot
+  gene*
+    mRNA*
+      five_prime_UTR*
+      exon*
+      CDS*
+      three_prime_UTR*
+      protein*
+    lnc_RNA*
+      exon*
+    antisense_lncRNA*
+      exon*
+    miRNA_primary_transcript*
+      miRNA*
+    transcript_region*
+      exon*
+    tRNA*
+      exon*
+    antisense_RNA*
+      exon*
+    snoRNA*
+      exon*
+    ncRNA*
+      exon*
+    snRNA*
+      exon*
+    uORF*
+    rRNA*
+      exon*
+  transposable_element*
+    transposon_fragment*
+  pseudogene*
+    pseudogenic_transcript*
+      pseudogenic_exon*
+    pseudogenic_tRNA*
+      pseudogenic_exon*
+  transposable_element_gene*
+    mRNA*
+      exon*
+```
