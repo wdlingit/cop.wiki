@@ -33,6 +33,42 @@ trimmo/root-ctr-0h-r1.fastq.gz  trimmo/root-ctr-0h-r4.fastq.gz   trimmo/shoot-ct
 trimmo/root-ctr-0h-r2.fastq.gz  trimmo/shoot-ctr-0h-r1.fastq.gz  trimmo/shoot-ctr-0h-r4.fastq.gz
 trimmo/root-ctr-0h-r3.fastq.gz  trimmo/shoot-ctr-0h-r2.fastq.gz
 
-wdlin@comp03:somewhere$ ls trimmo/*.fastq.gz | perl -ne 'chomp; /.+\/(.+?)\./; print "FILE: $1\n"; $cmd="gzip -dc $_"; system $cmd' | perl -ne 'if(/^FILE: (\S+)/){ $file=$1; $files{$file}=1; $cnt=0 }else{ $cnt++; if(($cnt%4)==2){ chomp; $hash{$_}{$file}++ } } if(eof){ print "SEQ"; for $file (sort keys %files){ print "\t$file" } print "\n"; for $seq (keys %hash){ print "$seq"; for $file (sort keys %files){ if(exists $hash{$seq}{$file}){ print "\t$hash{$seq}{$file}" }else{ print "\t0" } } print "\n" } }' > merged.freq
+wdlin@comp03:somewhere$ ls trimmo/*.fastq.gz | perl -ne '
+	chomp; /.+\/(.+?)\./; 
+	print "FILE: $1\n"; $
+	cmd="gzip -dc $_"; 
+	system $cmd
+' | perl -ne '
+	if(/^FILE: (\S+)/){ 
+		$file=$1; 
+		$files{$file}=1; 
+		$cnt=0 
+	}else{ 
+		$cnt++; 
+		if(($cnt%4)==2){ 
+			chomp; 
+			$hash{$_}{$file}++ 
+		} 
+	} 
+	
+	if(eof){ 
+		print "SEQ"; 
+		for $file (sort keys %files){ 
+			print "\t$file" 
+		} 
+		print "\n"; 
+		for $seq (keys %hash){ 
+			print "$seq"; 
+			for $file (sort keys %files){ 
+				if(exists $hash{$seq}{$file}){ 
+					print "\t$hash{$seq}{$file}" 
+				}else{ 
+					print "\t0" 
+				} 
+			} 
+			print "\n" 
+		} 
+	}
+' > merged.freq
 ```
 
