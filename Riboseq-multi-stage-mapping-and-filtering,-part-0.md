@@ -44,7 +44,7 @@ wdlin@comp02:somewhere$ grep ">" Arabidopsis_thaliana.TAIR10.dna.toplevel.fa
 ```
 Note that sequence names in the assembly file were not the same as those in the GFF3 file. So we manually modified sequence names in the assembly file and save it in another filename `TAIR10_chr_all.fas`.
 ```
-wdlin@comp02:~/testm$ grep ">" TAIR10_chr_all.fas
+wdlin@comp02:somewhere$ grep ">" TAIR10_chr_all.fas
 >Chr1
 >Chr2
 >Chr3
@@ -59,7 +59,7 @@ wdlin@comp02:~/testm$ grep ">" TAIR10_chr_all.fas
 For convenience, all above files were moved into a `DB` folder`. Our next step was to observe the organized *feature structure* inside the GFF3 file and extract genomic coordinates of the database transcriptome.
 
 ```
-wdlin@HPC3:/RAID3/Projects/20221221_Schmidt/20221223_T1_T3/testDB$ java -classpath /home/wdlin/Project1/rackJ/rackj.jar misc.GffTree
+wdlin@comp02:somewhere/DB$ java -classpath /home/wdlin/Project1/rackJ/rackj.jar misc.GffTree
 GFF filename (-I) not assigned
 wdlin@HPC3:/RAID3/Projects/20221221_Schmidt/20221223_T1_T3/testDB$ java -classpath /home/wdlin/Project1/rackJ/rackj.jar misc.GffTree -I Araport11_GFF3_genes_transposons.Jun2016.gff
 ID attribute (-idAttr) not assigned, using default: ID
@@ -69,7 +69,7 @@ input GFF file (-I): Araport11_GFF3_genes_transposons.Jun2016.gff
 ID attribute (-idAttr): ID
 parent attribute list (-parentAttr): [Parent, Derives_from]
 
-wdlin@HPC3:/RAID3/Projects/20221221_Schmidt/20221223_T1_T3/testDB$ cat Araport11_GFF3_genes_transposons.Jun2016.gff.features
+wdlin@comp02:somewhere/DB$ cat Araport11_GFF3_genes_transposons.Jun2016.gff.features
 GffRoot
   gene*
     mRNA*
