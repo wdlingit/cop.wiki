@@ -201,7 +201,7 @@ wdlin@comp02:somewhere/DB$ grep ">" Araport11.strand.model.fasta | head
 >AT1G01030.2
 ```
 
-Since Riboseq reads are considered as fragments of transcripts that were protected by the ribosome, it is reasonable to believe that, for a species with enriched genome annotation, the transcriptome database should cover a large part of Riboseq reads. Accordingly, we build bowtie2 index on the above `Araport11.strand.model.fasta` so that we can map Riboseq reads to this database.
+Since Riboseq reads are considered as fragments of transcripts that were protected by the ribosome, it is reasonable to believe that, for a species with enriched genome annotation, the transcriptome database should cover a large part of Riboseq reads. Accordingly, we built bowtie2 index on the above `Araport11.strand.model.fasta` so that we can map Riboseq reads to this database.
 
 ```
 wdlin@comp02:somewhere/DB$ bowtie2-build Araport11.strand.model.fasta Araport11.strand.model
