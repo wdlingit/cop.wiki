@@ -4,6 +4,6 @@ Refer the [environment setting](General-setup) for most of used tools. Please ra
 
 0. [Database construction](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-0)
 1. [Adapter removal and multiplexing reads](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-1)
-2. Multi stage mapping
+2. [Multi stage mapping](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2)
 3. Filtering and demultiplexing reads
 4. Expression level computation
