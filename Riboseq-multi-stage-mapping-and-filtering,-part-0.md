@@ -54,14 +54,12 @@ wdlin@comp02:somewhere$ grep ">" TAIR10_chr_all.fas
 >ChrC
 ```
 
-### Extract transcriptome coordinates from the genome annotation
+### Extract transcriptome coordinates from the genome annotation GFF3
 
-For convenience, all above files were moved into a `DB` folder`. Our next step was to observe the organized *feature structure* inside the GFF3 file and extract genomic coordinates of the database transcriptome.
+For convenience, all above files were moved into a `DB` folder`. Our next step was to observe the organized *feature hierarchy* inside the GFF3 file and extract genomic coordinates of the database transcriptome.
 
 ```
-wdlin@comp02:somewhere/DB$ java -classpath /home/wdlin/Project1/rackJ/rackj.jar misc.GffTree
-GFF filename (-I) not assigned
-wdlin@HPC3:/RAID3/Projects/20221221_Schmidt/20221223_T1_T3/testDB$ java -classpath /home/wdlin/Project1/rackJ/rackj.jar misc.GffTree -I Araport11_GFF3_genes_transposons.Jun2016.gff
+wdlin@comp02:somewhere/DB$ java -classpath rackj.jar misc.GffTree -I Araport11_GFF3_genes_transposons.Jun2016.gff
 ID attribute (-idAttr) not assigned, using default: ID
 parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
 program: GffTree
@@ -109,4 +107,102 @@ GffRoot
   transposable_element_gene*
     mRNA*
       exon*
+```
+
+Since basic continuous blocks in the genome are features like exon, we applied `misc.ModelCGFF` to extract coordinates of these basic blocks and collect them under individual transcripts.
+
+```
+wdlin@comp02:somewhere/DB$ java -classpath rackj.jar misc.ModelCGFF -GFF3 Araport11_GFF3_genes_transposons.Jun2016.gff \
+                           -GRE gene mRNA:tRNA:antisense_lncRNA:snoRNA:lnc_RNA:antisense_RNA:transcript_region:snRNA:ncRNA:rRNA five_prime_UTR:exon:CDS:three_prime_UTR \
+                           -GRE gene miRNA_primary_transcript miRNA_primary_transcript \
+                           -GRE pseudogene pseudogenic_transcript:pseudogenic_tRNA pseudogenic_exon \
+                           -GRE transposable_element_gene mRNA exon \
+                           -O Araport11.strand -IP true
+ID attribute (-idAttr) not assigned, using default: ID
+parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
+program: ModelCGFF
+GFF3 filename (-GFF3): Araport11_GFF3_genes_transposons.Jun2016.gff
+ID attribute (-idAttr): ID
+parent attribute list (-parentAttr)): [Parent, Derives_from]
+gene-rna-exon feature triples (-GRE): [[gene, mRNA:tRNA:antisense_lncRNA:snoRNA:lnc_RNA:antisense_RNA:transcript_region:snRNA:ncRNA:rRNA, five_prime_UTR:exon:CDS:three_prime_UTR], [gene, miRNA_primary_transcript, miRNA_primary_transcript], [pseudogene, pseudogenic_transcript:pseudogenic_tRNA, pseudogenic_exon], [transposable_element_gene, mRNA, exon]]
+intron preserving merged model (-IP)): true
+representative list (-rep): null
+output prefix (-O): Araport11.strand
+```
+
+The most important option of the above command is the `-GRE` option, it controls which intervals to be extracted as `E`xons, which features to be considered as transcripts (`R`NAs), and which features to be considered as `G`enes. In so doing, we can collect exon intervals of transcripts, and identify gene locations. The above command outputted two files prefixed by `Araport11.strand`: `Araport11.strand.model` for coordinates of transcripts and `Araport11.strand.cgff` for coordinates of gene loci.
+
+```
+wdlin@comp02:somewhere/DB$ head -20 Araport11.strand.model
+>AT1G01010.1    Chr1    3631    5899    +       AT1G01010
+3631    3913
+3996    4276
+4486    4605
+4706    5095
+5174    5326
+5439    5899
+>AT1G01020.2    Chr1    6788    8737    -       AT1G01020
+6788    7069
+7157    7450
+7564    7649
+7762    7835
+7942    7987
+8236    8325
+8417    8464
+8571    8737
+>AT1G01020.6    Chr1    6788    8737    -       AT1G01020
+6788    7069
+7157    7450
+7564    7649
+
+wdlin@comp02:somewhere/DB$ head -20 Araport11.strand.cgff
+>AT1G01010      Chr1    3631    5899    +
+3631    3913
+3996    4276
+4486    4605
+4706    5095
+5174    5326
+5439    5899
+>AT1G01020      Chr1    6788    9130    -
+6788    7069
+7157    7232
+7384    7450
+7564    7649
+7762    7835
+7942    7987
+8236    8325
+8417    8464
+8571    9130
+>AT1G03987      Chr1    11101   11372   +
+11101   11372
+>AT1G01030      Chr1    11649   13714   -
+```
+
+### The transcriptome database
+
+Since `Araport11.strand.model` contains coordinates of exon intervals of all individual transcripts, we used `SeqGen.pl` to generate all transcript sequences based on these coordinates and the genome assembly file.
+
+```
+wdlin@comp02:somewhere/DB$ SeqGen.pl
+Usage: SeqGen.pl [-n <lineLength>] <outputFasta> <genomeFasta> <CGFF> [<strandFile>]
+
+wdlin@comp02:somewhere/DB$ SeqGen.pl Araport11.strand.model.fasta TAIR10_chr_all.fas Araport11.strand.model
+
+wdlin@comp02:somewhere/DB$ grep ">" Araport11.strand.model.fasta | head
+>AT1G01010.1
+>AT1G01020.2
+>AT1G01020.6
+>AT1G01020.1
+>AT1G01020.3
+>AT1G01020.4
+>AT1G01020.5
+>AT1G03987.1
+>AT1G01030.1
+>AT1G01030.2
+```
+
+Since Riboseq reads are considered as fragments of transcripts that were protected by the ribosome, it is reasonable to believe that, for a species with enriched genome annotation, the transcriptome database should cover a large part of Riboseq reads. Accordingly, we build bowtie2 index on the above `Araport11.strand.model.fasta` so that we can map Riboseq reads to this database.
+
+```
+wdlin@comp02:somewhere/DB$ bowtie2-build Araport11.strand.model.fasta Araport11.strand.model
 ```
