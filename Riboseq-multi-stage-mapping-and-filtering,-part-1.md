@@ -22,3 +22,17 @@ wdlin@comp03:somewhere$ ls src/*_R1.fastq.gz | perl -ne 'chomp; /.+\/(.+?)\./; $
 CMD: java -jar trimmomatic-0.39.jar SE -threads 20 -phred33 src/riboseq_root_ES_r4_R1.fastq.gz trimmo/riboseq_root_ES_r4_R1.fastq.gz ILLUMINACLIP:linker.txt:2:9:9 MINLEN:15 >> log/riboseq_root_ES_r4_R1_trimmolog 2>&1
 (...)
 ```
+
+### Riboseq read multiplexing
+
+According to our experiences, Riboseq reads used to be duplicated. It is worth doing read multiplexing/demultiplexing when the total number of reads in a project is large, especially because our some of our mapping steps are time consuming. The read multiplexing technique is to save a frequency files recording which sequence is appearing how many times in which sample. The following perl oneliner is to read all `.fastq.gz` files in `trimmo` folder and save `merged.freq` as the frequency file.
+
+```
+wdlin@comp03:somewhere$ ls trimmo/*.fastq.gz
+trimmo/root-ctr-0h-r1.fastq.gz  trimmo/root-ctr-0h-r4.fastq.gz   trimmo/shoot-ctr-0h-r3.fastq.gz
+trimmo/root-ctr-0h-r2.fastq.gz  trimmo/shoot-ctr-0h-r1.fastq.gz  trimmo/shoot-ctr-0h-r4.fastq.gz
+trimmo/root-ctr-0h-r3.fastq.gz  trimmo/shoot-ctr-0h-r2.fastq.gz
+
+wdlin@comp03:somewhere$ ls trimmo/*.fastq.gz | perl -ne 'chomp; /.+\/(.+?)\./; print "FILE: $1\n"; $cmd="gzip -dc $_"; system $cmd' | perl -ne 'if(/^FILE: (\S+)/){ $file=$1; $files{$file}=1; $cnt=0 }else{ $cnt++; if(($cnt%4)==2){ chomp; $hash{$_}{$file}++ } } if(eof){ print "SEQ"; for $file (sort keys %files){ print "\t$file" } print "\n"; for $seq (keys %hash){ print "$seq"; for $file (sort keys %files){ if(exists $hash{$seq}{$file}){ print "\t$hash{$seq}{$file}" }else{ print "\t0" } } print "\n" } }' > merged.freq
+```
+
