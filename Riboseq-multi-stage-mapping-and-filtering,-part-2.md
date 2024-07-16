@@ -1,6 +1,6 @@
 # Multi stage mapping
 
-The multi staged Riboseq read mapping procedure described in this page is based on one assumption: the existing genome annotation and corresponding RNAseq datasets provide a reliable transcriptome reference. Accordingly, mapping Riboseq reads to this transcriptome reference would be more precise than mapping Riboseq reads directly to the genome assembly.
+The multi stage Riboseq read mapping procedure described in this page is based on one assumption: the existing genome annotation and corresponding RNAseq datasets provide a reliable transcriptome reference. Accordingly, mapping Riboseq reads to this transcriptome reference would be more precise than mapping Riboseq reads directly to the genome assembly. In the multi stage mapping procedure, read were firstly mapped to the transcriptome reference for precision and then mapped to the genome assembly for sensitivity.
 
 We used to mark mapping stages with numbers. In this document, mapping stages are: 
 * `1-1`: exact matching to Araport11 transcripts
@@ -16,7 +16,7 @@ Commands in this document are not only for multiplexed Riboseq reads. They can b
 
 ### `1-1`: exact matching to Araport11 transcripts
 
-Recall that we have a Bowtie2 index `Araport11.strand.model` in folder `DB`. The following perl oneliner was to generate commands that execute our Bowtie2 wrapper script [`MappingBowtie.pl`](https://rackj.sourceforge.net/Mapping/index.html#MappingBowtie).
+Recall that we have a Bowtie2 index `Araport11.strand.model` in folder `DB`. The following perl oneliner was to generate commands that execute our wrapper script [`Mapping.pl`](https://rackj.sourceforge.net/Mapping/index.html#Mapping) for mapping.
 
 ```
 wdlin@comp03:somewhere$ ls merged.fasta | perl -ne '
@@ -31,7 +31,7 @@ CMD: Mapping.pl x merged.fasta merged.1-1.bam MappingBowtie.pl -target DB/Arapor
 ```
 Points to be noticed:
 1. The generated command (the line started with `CMD:`) was taking `merged.fasta` as input and `merged.1-1.bam` as output.
-2. `MappingBowtie.pl -target DB/Araport11.strand.model`: call child wrapper script `MappingBowtie.pl` and take `DB/Araport11.strand.model` as the Bowtie2 index
+2. `MappingBowtie.pl -target DB/Araport11.strand.model`: call child wrapper script [`MappingBowtie.pl`](https://rackj.sourceforge.net/Mapping/index.html#MappingBowtie) and take `DB/Araport11.strand.model` as the Bowtie2 index
 3. `-p 20 -k 30 --gbar 151 --sensitive`: Bowtie2 parameters. `-p 20` for using 20 threads. `--sensitive` for Bowtie2's preset end-to-end alignment criteria. `-k 30` for reporting at most 30 *qualified* alignments (defined by `--sensitive`). Note that Bowtie2 tends to report only one alignment if this parameter was not set. `--gbar 151` for asking Bowtie2 not to open any alignment gaps in the first 151bps of reads. Taking all Bowtie2 parameters together, the setting here was to ask Bowtie2 not to open any gap and report multiple qualified alignments.
 4. `-ID 0.999 -SamTmp merged.1-1.unmapped.sam`: filtering function provided by the wrapper script. Save only alignments with identity (#matche/read length) no less than `0.999` to the output BAM file, and save those unqualified alignments to `merged.1-1.unmapped.sam`. Note that our reads were all shorter than 51bps so `-ID 0.999` was equal to exact matches. Also note that Bowtie2 reports also *alignments* of read that cannot be mapped. So `merged.1-1.bam` and `merged.1-1.unmapped.sam` should contain all reads in `merged.fasta`.
 
@@ -347,6 +347,9 @@ CMD: cat merged.2-2.filtered.sam merged.2-2.unmapped.sam | sam2fas.pl /dev/stdin
 
 ### `3-1` & `3-2`: direct mapping to Arabidopsis genome with default and fine setting, both ends (4bps) of the alignments must be exact matches
 
+In stages `1-*` and `2-*`, reads were mapped to the transcriptome reference and than alignments were transformed into genomic coordinates. In stages `3-*`, reads were mapped to the genome assembly directly using [BLAT](https://genome.ucsc.edu/goldenpath/help/blatSpec.html).
+
+The first perl oneliner was to generate a command that used the wrapper script [`Mapping.pl`](https://rackj.sourceforge.net/Mapping/index.html#Mapping) for mapping.
 ```
 wdlin@comp03:somewhere$ ls *.2-2.tmp.fasta | perl -ne '
     chomp; 
@@ -358,7 +361,13 @@ wdlin@comp03:somewhere$ ls *.2-2.tmp.fasta | perl -ne '
 
 CMD: Mapping.pl -split 20 x merged.2-2.tmp.fasta merged.3-1.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna
 ```
+Points to be noticed:
+1. input file `merged.2-2.tmp.fasta` contained all unqualified reads from the last stage.
+2. wrapper option `-split 20` would split the input file into 20 shares and fork 20 processes (not threads) for running BLAT tasks.
+3. child wrapper `MappingBlat.pl` was applied for calling BLAT. Its option `-unmap` was to include unmapped reads in the output SAM/BAM file, where BLAT was not designed to include unmapped reads. The option `-md` was to add `MD` attributes into the SAM records. `-target` specified the database file for BLAT mapping.
+4. `-q=rna -t=dna` are BLAT options for mapping transcriptomic sequences to genome sequences.
 
+Accordingly, `merged.3-1.bam` saved all records (mapped and unmapped) for `merged.2-2.tmp.fasta`. The next perl oneliner was to generate the filtering command to deal with `merged.3-1.bam`.
 ```
 wdlin@comp03:somewhere$ ls *.3-1.bam | perl -ne '
     chomp; 
@@ -370,6 +379,15 @@ wdlin@comp03:somewhere$ ls *.3-1.bam | perl -ne '
 
 CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun merged.3-1.bam -O /dev/stdout -Un merged.3-1.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo merged.3-1.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin
 ```
+Key points to be noticed:
+1. Input file here was `merged.3-1.bam`, which contained mapped and unmapped records. `merged.3-1.filtered.sam` saved all unqualified records.
+2. The filtering options were to require (i) alignments with identity>=0.95, (ii) alignment blocks (continuous mapping intervals in both query side and target side of the alignment) no shorter than 8bps, (iii) 4bp exact matches at the two ends of the alignments, and (iv) intronic gaps no greater than 1000bps (`-filter indel deletion -mode maximum -max 1000`).
+
+Reasons for the filter criteria (above points 2(ii) and 2(iv)):
+1. BLAT tends to randomly find matches of size down to 6bps when the two ends of a read have no good alignment to the genome.
+2. Limiting the intronic gap to 1000bps should further ensure that only reliable alignments were accepted. 1000bps seems a reasonable upper bound of intron sizes for arabidopsis.
+
+The last command of this stage was to collect reads without qualified into `merged.3-1.tmp.fasta` for the next stage.
 ```
 wdlin@comp03:somewhere$ ls *.3-1.*.sam | perl -ne '
     chomp; 
@@ -392,6 +410,8 @@ wdlin@comp03:somewhere$ ls *.3-1.*.sam | perl -ne '
 
 CMD: cat merged.3-1.filtered.sam | sam2fas.pl /dev/stdin merged.3-1.tmp.fasta
 ```
+
+The next three commands for `3-2` were very similar with those for `3-1`, except that the additional BLAT option `-minMatch=1 -minScore=14 -tileSize=9` ensured a *fine scanning* of BLAT. Accordingly, this made the mapping step very time consuming. You may consider to skip this stage as it used to produce no more than 2% of effective alignments.
 ```
 wdlin@comp03:somewhere$ ls *.3-1.tmp.fasta | perl -ne '
     chomp; 
@@ -439,24 +459,104 @@ CMD: cat merged.3-2.filtered.sam | sam2fas.pl /dev/stdin merged.3-2.tmp.fasta
 
 ### `4-1`: 95% identity matches to Ararpot11 transcripts
 
+The three commands for this stage were very similar with those for stage `2-1`, except that
+1. The Bowtie2 option `--sensitive` was modified to `--sensitive-local`. `--sensitive-local` is a Bowtie2 preset option for *local alignment*. According to our observation, `--sensitive-local` deals the two alignment ends better than `--sensitive` when it is impossible to have exact matches at the two ends.
+2. The filtering option `-filter ExactEnds 4` were remove because alignments with exact matches at the two ends were collected in previous stages. Also, Bowtie2 with option `--sensitive-local` would tend to report alignments without exact matches at the two ends.
+
 ```
-(4-1, mapping to transcripts)
-wdlin@comp02:somewhere$ ls *.3-2.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.4-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive-local"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+wdlin@comp02:somewhere$ ls *.3-2.tmp.fasta | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="Mapping.pl x $_ $1.4-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive-local"; 
+    print "\nCMD: $cmd\n"; 
+    #system $cmd;
+'
 
-(translate 4-1 bam files and filtering)
-wdlin@comp02:somewhere$ ls *.4-1.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.4-1.unmapped.sam -quiet true -filter ID 0.95 -filter translation DB/Araport11.strand.model | psl2samG.pl -md DB/TAIR10_chr_all.fas /dev/stdin | java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -Un $1.4-1.filtered.sam -quiet true -filter ExactIntron 2 | samtools view -Sbo $1.4-1.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; system $cmd'
+CMD: Mapping.pl x merged.3-2.tmp.fasta merged.4-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive-local
+```
 
-(collect unmapped reads)
-wdlin@comp02:somewhere$ ls *.4-1.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.4-1.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+```
+wdlin@comp02:somewhere$ ls *.4-1.bam | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.4-1.unmapped.sam -quiet true -filter ID 0.95 -filter translation DB/Araport11.strand.model | psl2samG.pl -md DB/TAIR10_chr_all.fas /dev/stdin | java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -Un $1.4-1.filtered.sam -quiet true -filter ExactIntron 2 | samtools view -Sbo $1.4-1.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; 
+    print "\nCMD: $cmd\n"; 
+    #system $cmd
+'
 
-(4-2, mapping to junction spanning seqs)
-wdlin@comp02:somewhere$ ls *.4-1.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.4-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive-local"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun merged.4-1.bam -O /dev/stdout -Un merged.4-1.unmapped.sam -quiet true -filter ID 0.95 -filter translation DB/Araport11.strand.model | psl2samG.pl -md DB/TAIR10_chr_all.fas /dev/stdin | java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -Un merged.4-1.filtered.sam -quiet true -filter ExactIntron 2 | samtools view -Sbo merged.4-1.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+```
 
-(translate 4-2 bam files and filtering)
-wdlin@comp02:somewhere$ ls *.4-2.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.4-2.unmapped.sam -quiet true -filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -Un $1.4-2.filtered.sam -quiet true -filter ID 0.95 -filter ExactIntron 2 | samtools view -Sbo $1.4-2.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; system $cmd'
+```
+wdlin@comp02:somewhere$ ls *.4-1.*.sam | perl -ne '
+    chomp; 
+    if(/(.+?)_R\d\./){ 
+        $key=$1 
+    }else{ 
+        /(.+?)\./; 
+        $key=$1 
+    } 
+    push @{$hash{$key}},$_; 
+    
+    if(eof){ 
+        for $key (sort keys %hash){ 
+            $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.4-1.tmp.fasta"; 
+            print "\nCMD: $cmd\n"; 
+            #system $cmd 
+        } 
+    }
+'
 
-(collect unmapped reads)
-wdlin@comp02:somewhere$ ls *.4-2.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.4-2.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+CMD: cat merged.4-1.filtered.sam merged.4-1.unmapped.sam | sam2fas.pl /dev/stdin merged.4-1.tmp.fasta
+```
+
+### 4-2`: 95% identity matches to splicing junctions inferred from RNAseq data
+
+The three commands for this stage were very similar with those for stage `2-2`. The two exceptions were `--sensitive-local` for Bowtie2 and no `-filter ExactEnds 4` for filtering, by a similar reason as described for stage `4-1`.
+```
+wdlin@comp02:somewhere$ ls *.4-1.tmp.fasta | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="Mapping.pl x $_ $1.4-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive-local"; 
+    print "\nCMD: $cmd\n"; 
+    #system $cmd;
+'
+
+CMD: Mapping.pl x merged.4-1.tmp.fasta merged.4-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive-local
+
+wdlin@comp02:somewhere$ ls *.4-2.bam | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.4-2.unmapped.sam -quiet true -filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -Un $1.4-2.filtered.sam -quiet true -filter ID 0.95 -filter ExactIntron 2 | samtools view -Sbo $1.4-2.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; 
+    print "\nCMD: $cmd\n"; 
+    #system $cmd
+'
+
+CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun merged.4-2.bam -O /dev/stdout -Un merged.4-2.unmapped.sam -quiet true -filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -Un merged.4-2.filtered.sam -quiet true -filter ID 0.95 -filter ExactIntron 2 | samtools view -Sbo merged.4-2.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+
+wdlin@comp02:somewhere$ ls *.4-2.*.sam | perl -ne '
+    chomp; 
+    if(/(.+?)_R\d\./){ 
+        $key=$1 
+    }else{ 
+        /(.+?)\./; 
+        $key=$1 
+    } 
+    push @{$hash{$key}},$_; 
+    
+    if(eof){ 
+        for $key (sort keys %hash){ 
+            $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.4-2.tmp.fasta"; 
+            print "\nCMD: $cmd\n"; 
+            #system $cmd 
+        } 
+    }
+'
+
+CMD: cat merged.4-2.filtered.sam merged.4-2.unmapped.sam | sam2fas.pl /dev/stdin merged.4-2.tmp.fasta
+```
+
+### `5-1`
 
 (5-1/5-2 based on 3-1/3-2 without ExactEnd filtering)
 wdlin@comp02:somewhere$ ls *.3-?.bam | perl -ne 'chomp; /(.+?)\.(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo $1.$2.tmp.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; system $cmd'
