@@ -512,7 +512,7 @@ CMD: cat merged.4-1.filtered.sam merged.4-1.unmapped.sam | sam2fas.pl /dev/stdin
 
 ### 4-2`: 95% identity matches to splicing junctions inferred from RNAseq data
 
-The three commands for this stage were very similar with those for stage `2-2`. The two exceptions were `--sensitive-local` for Bowtie2 and no `-filter ExactEnds 4` for filtering, by a similar reason as described for stage `4-1`.
+The three commands for this stage were very similar with those for stage `2-2`. The two exceptions were `--sensitive-local` for Bowtie2 and no `-filter ExactEnds 4` for filtering, by similar reasons as described for stage `4-1`.
 ```
 wdlin@comp02:somewhere$ ls *.4-1.tmp.fasta | perl -ne '
     chomp; 
