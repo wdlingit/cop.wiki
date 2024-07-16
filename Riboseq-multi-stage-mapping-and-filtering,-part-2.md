@@ -49,7 +49,7 @@ CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM merged.
 Description:
 1. `-M SAM merged.1-1.bam` was to ask the java program `misc.AlignmentFilter2` to read `merged.1-1.bam` as a SAM file.
 2. `-O /dev/stdout` was to write alignment records (after coordinate transformation) to standard output so that the next part of the pipe can handle them.
-3. `-Un merged.1-1.filtered.sam`: save any alignments that found no annotation for coordinate transformation. Theoretically, there should be no reads cannot be transformed.
+3. `-Un merged.1-1.filtered.sam`: save any alignments that found no annotation for coordinate transformation to file `merged.1-1.filtered.sam`. Theoretically, there should be no reads cannot be transformed.
 4. `-quiet true` was to ask the java program `misc.AlignmentFilter2` not to output program messages other than alignment records.
 5. `-filter translation DB/Araport11.strand.model`: use the `translate` function to translate alignments based on coordinates save in `DB/Araport11.strand.model`. Recall that `DB/Araport11.strand.model` saves exon coordinates of all Araport11 transcripts.
 6. `psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin`: Read [PSL](https://genome.ucsc.edu/FAQ/FAQformat.html#format2) format input and translate them into SAM records with SAM header information. Note that `DB/TAIR10_chr_all.fas` is the genome assembly that we downloaded from EnsemblPlants.
@@ -83,7 +83,7 @@ wdlin@comp03:somewhere$ ls *.1-1.*.sam | perl -ne '
 
 CMD: cat merged.1-1.filtered.sam merged.1-1.unmapped.sam | sam2fas.pl /dev/stdin merged.1-1.tmp.fasta
 ```
-The generated command was to take unqualified SAM records in `merged.1-1.filtered.sam` and `merged.1-1.unmapped.sam` and save those reads in `merged.1-1.tmp.fasta`.
+The generated command was to take unqualified SAM records in `merged.1-1.filtered.sam` and `merged.1-1.unmapped.sam` and save these reads into `merged.1-1.tmp.fasta`.
 
 ### `1-2`: exact matching to splicing junctions inferred from RNAseq data
 
@@ -115,7 +115,7 @@ wdlin@comp03:somewhere$ head DB/RNAseqJunction.cgff
 ```
 In above block, the perl oneliner command was to list all RNAseq BAM files (sorted by name) and generate the command to compute all junctions in those RNAseq BAM file. Reported junction coordinates would be represented by two 49bp intervals (`-flanking 49`, also see first few lines of `DB/RNAseqJunction.cgff`), where each of them were supported by at least 10 reads (`-minDepth 10`). Junctions available in the Araport11 database were removed (`-model DB/Araport11.strand.model`).
 
-Since these junctions unavailable in the Araport11 database were saved in coordinates of two intervals, we applied `SeqGen.pl` to generate those 98bp junction-spanning sequences and built Bowtie2 index, where the Bowtie2 index name is `araport11.rnaJunction`.
+Since these junctions unavailable in the Araport11 database were saved as coordinates of two intervals, we applied `SeqGen.pl` to generate those 98bp junction-spanning sequences and built a Bowtie2 index, where the Bowtie2 index name is `araport11.rnaJunction`.
 ```
 wdlin@comp03:somewhere/DB$ SeqGen.pl araport11.rnaJunction.fasta TAIR10_chr_all.fas RNAseqJunction.cgff
 
@@ -246,7 +246,7 @@ wdlin@comp03:somewhere$ ls *.1-2.tmp.fasta | perl -ne '
 
 CMD: Mapping.pl x merged.1-2.tmp.fasta merged.2-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive
 ```
-The generated command was to take `merged.1-2.tmp.fasta` (containing unqualified reads in stage `1-2`) as the input, mapping them to Araport11 transcripts using Bowtie2 (`MappingBowtie.pl -target DB/Araport11.strand.model`). Again, we asked Bowtie2 not to open gaps and report multiple qualified alignments under its `--sensitive` criteria. This time, the wrapper options `-ID` and `-SamTmp` because some sophisticated alignment filtering were needed when we did not require perfect matches using Bowtie2. Note that all reads with and without alignment records were saved in the output `merged.2-1.bam` file.
+The generated command was to take `merged.1-2.tmp.fasta` (containing unqualified reads in stage `1-2`) as the input, mapping them to Araport11 transcripts using Bowtie2 (`MappingBowtie.pl -target DB/Araport11.strand.model`). Again, we asked Bowtie2 not to open gaps and report multiple qualified alignments under its `--sensitive` criteria. This time, the wrapper options `-ID` and `-SamTmp` were not applied because some sophisticated alignment filtering were needed when we did not require perfect matches using Bowtie2. Note that all reads with and without alignment records were saved in the output `merged.2-1.bam` file.
 
 ```
 wdlin@comp03:somewhere$ ls *.2-1.bam | perl -ne '
@@ -262,7 +262,7 @@ CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun merge
 In the generated command, we piped four commands:
 1. The first `misc.AlignmentFilter2`: read `merged.2-1.bam` and transform alignment coordinates to the genome. Note that reads reported without alignment by Bowtie2 were saved to `merged.2-1.unmapped.sam`. Note that the coordinate transformation function always generate records in PSL format.
 2. `psl2samG.pl` read PSL format records made by the first `misc.AlignmentFilter2` and converted them into SAM format.
-3. The second `misc.AlignmentFilter2`: qualified alignments in genomic coordinates with three criteria: (i) identity>=0.95 (#match/read length), (ii) the four base pairs at the two ends must be matches (`-filter ExactEnds 4`), and (iii) for every intronic gap created by the coordinate transformation (recalled that gaps were not allowed in the Bowtie2 step), the two base pairs surrounding the gap at the two ends must be matches (`-filter ExactIntron 2`). Unqualified records were saved in `merged.2-1.filtered.sam`.
+3. The second `misc.AlignmentFilter2`: qualified alignments in genomic coordinates with three criteria: (i) identity>=0.95 (#match/read length), (ii) the four base pairs at the two ends must be matches (`-filter ExactEnds 4`), and (iii) for every intronic gap created by the coordinate transformation (recalled that gaps were not allowed in the Bowtie2 step), the two base pairs surrounding the gap must be matches (`-filter ExactIntron 2`). Unqualified records were saved in `merged.2-1.filtered.sam`.
 4. `samtools view` converted qualified SAM records into BAM file `merged.2-1.pass.bam`
 
 Filtering criteria in point 3 were made based on some observations when applying Bowtie2:
