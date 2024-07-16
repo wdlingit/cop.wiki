@@ -295,7 +295,7 @@ CMD: cat merged.2-1.filtered.sam merged.2-1.unmapped.sam | sam2fas.pl /dev/stdin
 
 ### `2-2`: 95% identity matches to splicing junctions inferred from RNAseq data, both ends (4bps) of the alignments must be exact matches
 
-Mapped reads in `merged.2-1.tmp.fasta` to junction-spanning sequences.
+Commands for this stage are similar to those in `2-1`. The first one was to map reads in `merged.2-1.tmp.fasta` to junction-spanning sequences.
 ```
 wdlin@comp03:somewhere$ ls *.2-1.tmp.fasta | perl -ne '
     chomp; 
