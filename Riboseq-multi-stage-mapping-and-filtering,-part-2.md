@@ -12,7 +12,7 @@ We used to mark mapping stages with numbers. In this document, mapping stages ar
 * `4-2`: 95% identity matches to splicing junctions inferred from RNAseq data
 * `5-1` & `5-2`: direct mapping to Arabidopsis genome with default and fine setting
 
-Commands in this document are not only for multiplexed Riboseq reads. They can be applied to separate FASTQ files.
+Commands in this document are not only for multiplexed Riboseq reads. They can be applied to separate FASTQ files. Most perl oneliners will be attached with generated commands (lines started with "CMD:") from our real practices.
 
 ### `1-1`: exact matching to Araport11 transcripts
 
