@@ -115,7 +115,7 @@ wdlin@comp03:somewhere$ head DB/RNAseqJunction.cgff
 ```
 In above block, the perl oneliner command was to list all RNAseq BAM files (sorted by name) and generate the command to compute all junctions in those RNAseq BAM file. Reported junction coordinates would be represented by two 49bp intervals (`-flanking 49`, also see first few lines of `DB/RNAseqJunction.cgff`), where each of them were supported by at least 10 reads (`-minDepth 10`). Junctions available in the Araport11 database were removed (`-model DB/Araport11.strand.model`).
 
-Since these junctions not available in the Araport11 database were saved in coordinates, we applied `SeqGen.pl` to generate those 98bp junction-spanning sequences and built Bowtie2 index.
+Since these junctions not available in the Araport11 database were saved in coordinates, we applied `SeqGen.pl` to generate those 98bp junction-spanning sequences and built Bowtie2 index, where the Bowtie2 index name is `araport11.rnaJunction`.
 ```
 wdlin@comp03:somewhere/DB$ SeqGen.pl araport11.rnaJunction.fasta TAIR10_chr_all.fas RNAseqJunction.cgff
 
@@ -152,21 +152,21 @@ wdlin@comp03:somewhere$ cat DB/araport11.rnaJunction.fasta | perl -ne '
 Generating these junction-spanning sequences was aimed to align junction-spanning Riboseq reads correctly. In order to *unqualify* those Riboseq reads mapping to junction-spanning sequences but not crossing the junctions, the following perl oneliner was applied to generate coordinates of *mid points* of junction-spanning seqeunces.
 ```
 wdlin@comp03:somewhere$ cat DB/araport11.rnaJunction.fasta | perl -ne '
-	chomp; 
-	if(/^>(\S+)/){ 
-		$id=$1 
-	}else{ 
-		$hash{$id}+=length($_) 
-	} 
-	if(eof){ 
-		for $key (sort {$a cmp $b} keys %hash){ 
-			print "$key\t$hash{$key}\n" 
-		} 
-	}
+    chomp; 
+    if(/^>(\S+)/){ 
+        $id=$1 
+    }else{ 
+        $hash{$id}+=length($_) 
+    } 
+    if(eof){ 
+        for $key (sort {$a cmp $b} keys %hash){ 
+            print "$key\t$hash{$key}\n" 
+        } 
+    }
 ' | perl -ne '
-	chomp; 
-	($id,$len)=split; 
-	print ">$id\t$id\t".($len/2)."\t".($len/2+1)."\n".($len/2)."\t".($len/2+1)."\n"
+    chomp; 
+    ($id,$len)=split; 
+    print ">$id\t$id\t".($len/2)."\t".($len/2+1)."\n".($len/2)."\t".($len/2+1)."\n"
 ' > DB/araport11.rnaJunction.mid.cgff
 
 wdlin@comp03:somewhere$ head DB/araport11.rnaJunction.mid.cgff
@@ -181,16 +181,47 @@ wdlin@comp03:somewhere$ head DB/araport11.rnaJunction.mid.cgff
 >splice.10000   splice.10000    49      50
 49      50
 ```
+
+
 ```
 (1-2, mapping to junction spanning seqs)
-wdlin@comp03:somewhere$ ls *.1-1.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.1-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp $1.1-2.tmp.sam"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+wdlin@comp03:somewhere$ ls *.1-1.tmp.fasta | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="Mapping.pl x $_ $1.1-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp $1.1-2.tmp.sam"; 
+    print "\nCMD: $cmd\n";
+    #system $cmd;
+'
 
-(filter & translate 1-2 bam files)
-wdlin@comp03:somewhere$ ls *.1-2.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -Un $1.1-2.filtered.sam -quiet true -filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo $1.1-2.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J translate --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+wdlin@comp03:somewhere$ ls *.1-2.bam | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -Un $1.1-2.filtered.sam -quiet true -filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo $1.1-2.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; 
+    print "\nCMD: $cmd\n"; 
+    system $cmd;
+'
 
-(collect unmapped reads)
-wdlin@comp03:somewhere$ ls *.1-2.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.1-2.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+wdlin@comp03:somewhere$ ls *.1-2.*.sam | perl -ne '
+    chomp; 
+    if(/(.+?)_R\d\./){ 
+        $key=$1 
+    }else{ 
+        /(.+?)\./; 
+        $key=$1 
+    } 
+    push @{$hash{$key}},$_; 
+    
+    if(eof){ 
+        for $key (sort keys %hash){ 
+            $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.1-2.tmp.fasta"; 
+            print "\nCMD: $cmd\n"; 
+            system $cmd 
+        } 
+    }
+'
+```
 
+```
 (2-1, mapping to transcripts)
 wdlin@comp03:somewhere$ ls *.1-2.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.2-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive"; print "\nCMD: $cmd\n"; $pwd=`pwd`; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
 
