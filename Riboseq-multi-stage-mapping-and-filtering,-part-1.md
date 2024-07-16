@@ -2,7 +2,7 @@
 
 ### Adapter removal
 
-In early years, we used to receive Riboseq read datasets that were cleaned by adapter removal done by the sequencing facility. Recently, we applied [Trimmomatic](http://www.usadellab.org/cms/?page=trimmomatic) for adapter removal. We believe that it would be better to discuss with the sequencing facility for how to perform adapter removal for Riboseq datasets. Here we present one of our recent example of adapter removal.
+In early years, we used to receive Riboseq read datasets that were cleaned by adapter removal done by the sequencing facility. Recently, we applied [Trimmomatic](http://www.usadellab.org/cms/?page=trimmomatic) for adapter removal. We believe that it would be better to discuss with the sequencing facility for how to perform adapter removal for Riboseq datasets. Here we present one of our recent examples of adapter removal.
 
 ```
 wdlin@comp03:somewhere$ cat linker.txt
