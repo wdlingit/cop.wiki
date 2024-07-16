@@ -27,13 +27,13 @@ wdlin@comp03:somewhere$ ls merged.fasta | perl -ne '
     #system $cmd;
 '
 
-CMD: Mapping.pl x merged.1-1.unmapped.sam merged.1-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp merged.1-1.unmapped.sam
+CMD: Mapping.pl x merged.fasta merged.1-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp merged.1-1.unmapped.sam
 ```
 Points to be noticed:
 1. The generated command (the line started with `CMD:`) was taking `merged.fasta` as input and `merged.1-1.bam` as output.
 2. `MappingBowtie.pl -target DB/Araport11.strand.model`: call child wrapper script `MappingBowtie.pl` and take `DB/Araport11.strand.model` as the Bowtie2 index
 3. `-p 20 -k 30 --gbar 151 --sensitive`: Bowtie2 parameters. `-p 20` for using 20 threads. `--sensitive` for Bowtie2's preset end-to-end alignment criteria. `-k 30` for reporting at most 30 *qualified* alignments (defined by `--sensitive`). Note that Bowtie2 tends to report only one alignment if this parameter was not set. `--gbar 151` for asking Bowtie2 not to open any alignment gaps in the first 151bps of reads. Taking all Bowtie2 parameters together, the setting here was to ask Bowtie2 not to open any gap and report multiple qualified alignments.
-4. `-ID 0.999 -SamTmp merged.1-1.unmapped.sam`: filtering function provided by the wrapper script. Save only alignments with identity (#matche/read length) no less than `0.999` to the output BAM file, and save those unqualified alignments to `merged.1-1.unmapped.sam`. Note that our reads were all shorter than 51bps so `-ID 0.999` was equal to exact matches. Also note that Bowtie2 reports also *alignments* of read that cannot be mapped. So `merged.1-1.bam` and `merged.1-1.unmapped.sam` should contain all reads in `merged.1-1.unmapped.sam`.
+4. `-ID 0.999 -SamTmp merged.1-1.unmapped.sam`: filtering function provided by the wrapper script. Save only alignments with identity (#matche/read length) no less than `0.999` to the output BAM file, and save those unqualified alignments to `merged.1-1.unmapped.sam`. Note that our reads were all shorter than 51bps so `-ID 0.999` was equal to exact matches. Also note that Bowtie2 reports also *alignments* of read that cannot be mapped. So `merged.1-1.bam` and `merged.1-1.unmapped.sam` should contain all reads in `merged.fasta`.
 
 The alignments in `merged.1-1.bam` were mapped to Araport11 transcripts. We applied the following perl oneliner to generate piped commands for transforming alignments to genomic coordinates.
 ```
