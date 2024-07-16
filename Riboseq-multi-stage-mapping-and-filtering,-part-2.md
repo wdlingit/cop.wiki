@@ -411,7 +411,7 @@ wdlin@comp03:somewhere$ ls *.3-1.*.sam | perl -ne '
 CMD: cat merged.3-1.filtered.sam | sam2fas.pl /dev/stdin merged.3-1.tmp.fasta
 ```
 
-The next three commands for `3-2` were very similar with those for `3-1`, except that the additional BLAT option `-minMatch=1 -minScore=14 -tileSize=9` ensured a *fine scanning* of BLAT. Accordingly, this made the mapping step very time consuming. You may consider to skip this stage as it used to produce no more than 2% of effective alignments.
+The next three commands for `3-2` were very similar with those for `3-1`, except that the additional BLAT options `-minMatch=1 -minScore=14 -tileSize=9` ensured a *fine scanning* of BLAT. Accordingly, this made the mapping step very time consuming. You may consider to skip this stage as it used to produce no more than 2% of effective alignments.
 ```
 wdlin@comp03:somewhere$ ls *.3-1.tmp.fasta | perl -ne '
     chomp; 
