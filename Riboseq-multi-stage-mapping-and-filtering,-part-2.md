@@ -149,7 +149,7 @@ wdlin@comp03:somewhere$ cat DB/araport11.rnaJunction.fasta | perl -ne '
 98      57991
 ```
 
-These junction-spanning sequences were aimed to align junction-spanning Riboseq reads correctly. In order to *unqualify* those Riboseq reads mapping to junction-spanning sequences but not crossing the junctions, the following perl oneliner was applied to generate coordinates of *mid points* of junction-spanning seqeunces.
+Generating these junction-spanning sequences was aimed to align junction-spanning Riboseq reads correctly. In order to *unqualify* those Riboseq reads mapping to junction-spanning sequences but not crossing the junctions, the following perl oneliner was applied to generate coordinates of *mid points* of junction-spanning seqeunces.
 ```
 wdlin@comp03:somewhere$ cat DB/araport11.rnaJunction.fasta | perl -ne '
 	chomp; 
