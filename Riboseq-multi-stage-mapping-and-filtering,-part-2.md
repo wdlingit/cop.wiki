@@ -91,14 +91,14 @@ In addition to transcripts in the database, RNAseq datasets (especially those ma
 
 ```
 wdlin@comp03:somewhere$ ls RNAseq_folder/rnaseq_*.merged.bam | perl -ne '
-	chomp; 
-	push @arr,$_; 
-	
-	if(eof){ 
-		$cmd="java -classpath rackj.jar:sam-1.89.jar special.JunctionCGFF -M SAM ".join(" -M SAM ",@arr)." -O DB/RNAseqJunction -minB 10 -minDepth 10 -minSplicingPos 4 -flanking 49 -model DB/Araport11.strand.model"; 
-		print "\nCMD: $cmd\n"; 
-		#system $cmd 
-	}
+    chomp; 
+    push @arr,$_; 
+    
+    if(eof){ 
+        $cmd="java -classpath rackj.jar:sam-1.89.jar special.JunctionCGFF -M SAM ".join(" -M SAM ",@arr)." -O DB/RNAseqJunction -minB 10 -minDepth 10 -minSplicingPos 4 -flanking 49 -model DB/Araport11.strand.model"; 
+        print "\nCMD: $cmd\n"; 
+        #system $cmd 
+    }
 '
 
 wdlin@comp03:somewhere$ head DB/RNAseqJunction.cgff
