@@ -1,7 +1,9 @@
 # Multi stage mapping
 
+leveraging on existing transcriptome annotation and supports from available RNAseq datasets
+
 ```
-wdlin@comp03:somewhere$ ls riboseq_merged.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.1-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp $1.1-1.unmapped.sam"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+wdlin@comp03:somewhere$ ls merged.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.1-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp $1.1-1.unmapped.sam"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
 
 (translate 1-1 bam files)
 wdlin@comp03:somewhere$ ls *.1-1.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -Un $1.1-1.filtered.sam -quiet true -filter translation DB/Araport11.strand.model | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo $1.1-1.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J translate --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
@@ -98,17 +100,17 @@ wdlin@comp02:somewhere$ ls *.4-2.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $ke
 (5-1/5-2 based on 3-1/3-2 without ExactEnd filtering)
 wdlin@comp02:somewhere$ ls *.3-?.bam | perl -ne 'chomp; /(.+?)\.(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo $1.$2.tmp.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; system $cmd'
 
-wdlin@comp02:somewhere$ mv riboseq_merged.3-2.tmp.bam riboseq_merged.3-2.tmp0.bam
+wdlin@comp02:somewhere$ mv merged.3-2.tmp.bam merged.3-2.tmp0.bam
 
-wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 --reverse 1 BAM riboseq_merged.3-1.tmp.bam BAM riboseq_merged.3-2.tmp0.bam riboseq_merged.3-2.tmp.bam"
+wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 --reverse 1 BAM merged.3-1.tmp.bam BAM merged.3-2.tmp0.bam merged.3-2.tmp.bam"
 
-wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 FASTA riboseq_merged.4-2.tmp.fasta BAM riboseq_merged.3-1.tmp.bam riboseq_merged.5-1.pass.bam"
+wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 FASTA merged.4-2.tmp.fasta BAM merged.3-1.tmp.bam merged.5-1.pass.bam"
 
-wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 FASTA riboseq_merged.4-2.tmp.fasta BAM riboseq_merged.3-2.tmp.bam riboseq_merged.5-2.pass.bam"
+wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 FASTA merged.4-2.tmp.fasta BAM merged.3-2.tmp.bam merged.5-2.pass.bam"
 
 (remove empty bam files, none)
 wdlin@comp02:somewhere$ ls *.pass.bam *.translated.bam | perl -ne 'print if not /target/' | perl -ne 'chomp; $cmd="samtools view $_ | head -1000 | sam_filter.pl -ID 1.1 -msg $_ /dev/null /dev/null"; system $cmd' | perl -ne 'chomp; /\((.+?)\).+reads: (\d+)/; print "$1\t$2\n"' | perl -ne 'chomp; @t=split; $cmd="rm $t[0]"; if($t[1]==0){ print "$cmd\n"; system $cmd }'
 
 (merge)
-wdlin@comp02:somewhere$ ls riboseq_*.pass.bam riboseq_*.translated.bam | perl -ne 'print if /^riboseq_merge/ && (not /target/)' | perl -ne 'chomp; /(.+?)\./; push @{$hash{$1}},$_; if(eof){ for $key (sort keys %hash){ $cmd="samtools merge -fn $key.merged.bam @{$hash{$key}}"; print "\nCMD: $cmd\n"; system $cmd } }'
+wdlin@comp02:somewhere$ ls *.pass.bam *.translated.bam | perl -ne 'print if /^merge/ && (not /target/)' | perl -ne 'chomp; /(.+?)\./; push @{$hash{$1}},$_; if(eof){ for $key (sort keys %hash){ $cmd="samtools merge -fn $key.merged.bam @{$hash{$key}}"; print "\nCMD: $cmd\n"; system $cmd } }'
 ```
