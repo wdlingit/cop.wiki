@@ -1,2 +1,114 @@
 # Multi stage mapping
 
+```
+wdlin@comp03:somewhere$ ls riboseq_merged.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.1-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp $1.1-1.unmapped.sam"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(translate 1-1 bam files)
+wdlin@comp03:somewhere$ ls *.1-1.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -Un $1.1-1.filtered.sam -quiet true -filter translation DB/Araport11.strand.model | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo $1.1-1.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J translate --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(collect unmapped reads)
+wdlin@comp03:somewhere$ ls *.1-1.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.1-1.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+
+======== rnaseq-based junction cgff
+
+(generate junction sequences)
+wdlin@comp03:somewhere$ ls rnaseq_*.merged.bam | perl -ne 'next if /sorted/ || /test/; print' | perl -ne 'chomp; push @arr,$_; if(eof){ $cmd="java -classpath rackj.jar:sam-1.89.jar special.JunctionCGFF -M SAM ".join(" -M SAM ",@arr)." -O RNAseqJunction -minB 10 -minDepth 10 -minSplicingPos 4 -flanking 49 -model DB/Araport11.strand.model"; print "\nCMD: $cmd\n"; system $cmd }'
+
+wdlin@comp03:somewhere$ cp RNAseqJunction.cgff DB
+
+wdlin@comp03:somewhere/DB$ SeqGen.pl araport11.rnaJunction.fasta TAIR10_chr_all.fas RNAseqJunction.cgff
+
+(build index)
+wdlin@comp03:somewhere/DB$ bowtie2-build araport11.rnaJunction.fasta araport11.rnaJunction
+
+(check length distribution of junction sequences)
+wdlin@comp03:somewhere$ cat DB/araport11.rnaJunction.fasta | perl -ne 'chomp; if(/^>(\S+)/){ $id=$1 }else{ $hash{$id}+=length($_) } if(eof){ for $key (keys %hash){ print "$hash{$key}\n" } }' | perl -ne 'chomp; $hash{$_}++; if(eof){ for $key (sort {$a<=>$b} keys %hash){ print "$key\t$hash{$key}\n" } }'
+98      36673
+
+(generate junction mid CGFF)
+wdlin@comp03:somewhere$ cat DB/araport11.rnaJunction.fasta | perl -ne 'chomp; if(/^>(\S+)/){ $id=$1 }else{ $hash{$id}+=length($_) } if(eof){ for $key (sort {$a cmp $b} keys %hash){ print "$key\t$hash{$key}\n" } }' | perl -ne 'chomp; ($id,$len)=split; print ">$id\t$id\t".($len/2)."\t".($len/2+1)."\n".($len/2)."\t".($len/2+1)."\n"' > DB/araport11.rnaJunction.mid.cgff
+
+========
+
+(1-2, mapping to junction spanning seqs)
+wdlin@comp03:somewhere$ ls *.1-1.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.1-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp $1.1-2.tmp.sam"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(filter & translate 1-2 bam files)
+wdlin@comp03:somewhere$ ls *.1-2.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -Un $1.1-2.filtered.sam -quiet true -filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo $1.1-2.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J translate --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(collect unmapped reads)
+wdlin@comp03:somewhere$ ls *.1-2.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.1-2.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+
+(2-1, mapping to transcripts)
+wdlin@comp03:somewhere$ ls *.1-2.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.2-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive"; print "\nCMD: $cmd\n"; $pwd=`pwd`; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(translate 2-1 bam files and filtering)
+wdlin@comp03:somewhere$ ls *.2-1.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.2-1.unmapped.sam -quiet true -filter translation DB/Araport11.strand.model | psl2samG.pl -md DB/TAIR10_chr_all.fas /dev/stdin | java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -Un $1.2-1.filtered.sam -quiet true -filter ID 0.95 -filter ExactEnds 4 -filter ExactIntron 2 | samtools view -Sbo $1.2-1.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J translate --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(collect unmapped reads)
+wdlin@comp03:somewhere$ ls *.2-1.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.2-1.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+
+(2-2, mapping to junction spanning seqs)
+wdlin@comp03:somewhere$ ls *.2-1.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.2-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(translate 2-2 bam files and filtering)
+wdlin@comp03:somewhere$ ls *.2-2.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.2-2.unmapped.sam -quiet true -filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2samG.pl -md DB/TAIR10_chr_all.fas /dev/stdin | java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -Un $1.2-2.filtered.sam -quiet true -filter ID 0.95 -filter ExactEnds 4 -filter ExactIntron 2 | samtools view -Sbo $1.2-2.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J translate --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(collect unmapped reads)
+wdlin@comp03:somewhere$ ls *.2-2.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.2-2.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+
+(3-1, mapping to genome - first run)
+wdlin@comp03:somewhere$ ml BLAT/3.5-GCC-9.3.0
+
+wdlin@comp03:somewhere$ ls *.2-2.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl -split 20 x $_ $1.3-1.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(ID95 J2 minB8 filtering - first run)
+wdlin@comp03:somewhere$ ls *.3-1.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.3-1.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo $1.3-1.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J filter --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(collect filtered reads - first run)
+wdlin@comp03:somewhere$ ls *.3-1.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.3-1.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+
+(3-2, mapping to genome - second run)
+wdlin@comp03:somewhere$ ls *.3-1.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl -split 20 x $_ $1.3-2.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna -minMatch=1 -minScore=14 -tileSize=9"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(ID95 J2 minB8 filtering - second run)
+wdlin@comp03:somewhere$ ls *.3-2.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.3-2.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo $1.3-2.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J filter --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(collect filtered reads - second run)
+wdlin@comp02:somewhere$ ls *.3-2.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.3-2.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+
+(4-1, mapping to transcripts)
+wdlin@comp02:somewhere$ ls *.3-2.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.4-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive-local"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(translate 4-1 bam files and filtering)
+wdlin@comp02:somewhere$ ls *.4-1.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.4-1.unmapped.sam -quiet true -filter ID 0.95 -filter translation DB/Araport11.strand.model | psl2samG.pl -md DB/TAIR10_chr_all.fas /dev/stdin | java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -Un $1.4-1.filtered.sam -quiet true -filter ExactIntron 2 | samtools view -Sbo $1.4-1.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; system $cmd'
+
+(collect unmapped reads)
+wdlin@comp02:somewhere$ ls *.4-1.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.4-1.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+
+(4-2, mapping to junction spanning seqs)
+wdlin@comp02:somewhere$ ls *.4-1.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.4-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive-local"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+
+(translate 4-2 bam files and filtering)
+wdlin@comp02:somewhere$ ls *.4-2.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.4-2.unmapped.sam -quiet true -filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -Un $1.4-2.filtered.sam -quiet true -filter ID 0.95 -filter ExactIntron 2 | samtools view -Sbo $1.4-2.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; system $cmd'
+
+(collect unmapped reads)
+wdlin@comp02:somewhere$ ls *.4-2.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.4-2.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+
+(5-1/5-2 based on 3-1/3-2 without ExactEnd filtering)
+wdlin@comp02:somewhere$ ls *.3-?.bam | perl -ne 'chomp; /(.+?)\.(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo $1.$2.tmp.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; system $cmd'
+
+wdlin@comp02:somewhere$ mv riboseq_merged.3-2.tmp.bam riboseq_merged.3-2.tmp0.bam
+
+wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 --reverse 1 BAM riboseq_merged.3-1.tmp.bam BAM riboseq_merged.3-2.tmp0.bam riboseq_merged.3-2.tmp.bam"
+
+wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 FASTA riboseq_merged.4-2.tmp.fasta BAM riboseq_merged.3-1.tmp.bam riboseq_merged.5-1.pass.bam"
+
+wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 FASTA riboseq_merged.4-2.tmp.fasta BAM riboseq_merged.3-2.tmp.bam riboseq_merged.5-2.pass.bam"
+
+(remove empty bam files, none)
+wdlin@comp02:somewhere$ ls *.pass.bam *.translated.bam | perl -ne 'print if not /target/' | perl -ne 'chomp; $cmd="samtools view $_ | head -1000 | sam_filter.pl -ID 1.1 -msg $_ /dev/null /dev/null"; system $cmd' | perl -ne 'chomp; /\((.+?)\).+reads: (\d+)/; print "$1\t$2\n"' | perl -ne 'chomp; @t=split; $cmd="rm $t[0]"; if($t[1]==0){ print "$cmd\n"; system $cmd }'
+
+(merge)
+wdlin@comp02:somewhere$ ls riboseq_*.pass.bam riboseq_*.translated.bam | perl -ne 'print if /^riboseq_merge/ && (not /target/)' | perl -ne 'chomp; /(.+?)\./; push @{$hash{$1}},$_; if(eof){ for $key (sort keys %hash){ $cmd="samtools merge -fn $key.merged.bam @{$hash{$key}}"; print "\nCMD: $cmd\n"; system $cmd } }'
+```
