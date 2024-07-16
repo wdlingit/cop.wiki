@@ -48,7 +48,7 @@ CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM merged.
 ```
 Description:
 1. `-M SAM merged.1-1.bam` was to ask the java program `misc.AlignmentFilter2` to read `merged.1-1.bam` as a SAM file.
-2. `-O /dev/stdout` was to output BLAT records (after coordinate transformation) so that the next part of the pipe can handle them.
+2. `-O /dev/stdout` was to write alignment records (after coordinate transformation) to standard output so that the next part of the pipe can handle them.
 3. `-Un merged.1-1.filtered.sam`: save any alignments that found no annotation for coordinate transformation. Theoretically, there should be no reads cannot be transformed.
 4. `-quiet true` was to ask the java program `misc.AlignmentFilter2` not to output program messages other than alignment records.
 5. `-filter translation DB/Araport11.strand.model`: use the `translate` function to translate alignments based on coordinates save in `DB/Araport11.strand.model`. Recall that `DB/Araport11.strand.model` saves exon coordinates of all Araport11 transcripts.
