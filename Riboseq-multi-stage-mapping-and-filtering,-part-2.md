@@ -83,7 +83,7 @@ wdlin@comp03:somewhere$ ls *.1-1.*.sam | perl -ne '
 
 CMD: cat merged.1-1.filtered.sam merged.1-1.unmapped.sam | sam2fas.pl /dev/stdin merged.1-1.tmp.fasta
 ```
-The generated command was to take qualified SAM records in `merged.1-1.filtered.sam` and `merged.1-1.unmapped.sam` and save those reads in `merged.1-1.tmp.fasta`.
+The generated command was to take unqualified SAM records in `merged.1-1.filtered.sam` and `merged.1-1.unmapped.sam` and save those reads in `merged.1-1.tmp.fasta`.
 
 ### `1-2`: exact matching to splicing junctions inferred from RNAseq data
 
@@ -182,9 +182,8 @@ wdlin@comp03:somewhere$ head DB/araport11.rnaJunction.mid.cgff
 49      50
 ```
 
-
+The next three steps were very similar with what we had done in stage `1-1`.
 ```
-(1-2, mapping to junction spanning seqs)
 wdlin@comp03:somewhere$ ls *.1-1.tmp.fasta | perl -ne '
     chomp; 
     /(.+?)\./; 
@@ -193,14 +192,24 @@ wdlin@comp03:somewhere$ ls *.1-1.tmp.fasta | perl -ne '
     #system $cmd;
 '
 
+CMD: Mapping.pl x merged.1-1.tmp.fasta merged.1-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp merged.1-2.tmp.sam
+```
+The generated command was to take `merged.1-1.tmp.fasta` (containing unqualified reads in stage `1-1`) as the input, mapping them to the junction-spanning sequences using Bowtie2 (`MappingBowtie.pl -target DB/araport11.rnaJunction`). Again, we asked Bowtie2 not to open gaps and report multiple qualified alignments under its `--sensitive` criteria. The wrapper options `-ID 0.999 -SamTmp merged.1-2.tmp.sam` ensured only perfect match been saved in `merged.1-2.bam` and unqualified records saved in `merged.1-2.tmp.sam`.
+
+```
 wdlin@comp03:somewhere$ ls *.1-2.bam | perl -ne '
     chomp; 
     /(.+?)\./; 
     $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -Un $1.1-2.filtered.sam -quiet true -filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo $1.1-2.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; 
     print "\nCMD: $cmd\n"; 
-    system $cmd;
+    #system $cmd;
 '
 
+CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM merged.1-2.bam -O /dev/stdout -Un merged.1-2.filtered.sam -quiet true -filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo merged.1-2.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+```
+The generated command was to take `merged.1-2.bam` as the input, accept only alignments crossing mid points of junction-spanning sequences (`-filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2`), and transform accepted alignments to genomic coordinates (`-filter translation DB/RNAseqJunction.cgff`). The outputted PSL format records were read by the `psl2sam.pl` script and convered into SAM records. The last part of `samtools view` was to convert SAM records into BAM. Here, unqualified reads would be saved in `merged.1-2.filtered.sam`.
+
+```
 wdlin@comp03:somewhere$ ls *.1-2.*.sam | perl -ne '
     chomp; 
     if(/(.+?)_R\d\./){ 
@@ -215,11 +224,16 @@ wdlin@comp03:somewhere$ ls *.1-2.*.sam | perl -ne '
         for $key (sort keys %hash){ 
             $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.1-2.tmp.fasta"; 
             print "\nCMD: $cmd\n"; 
-            system $cmd 
+            #system $cmd 
         } 
     }
 '
+
+CMD: cat merged.1-2.filtered.sam merged.1-2.tmp.sam | sam2fas.pl /dev/stdin merged.1-2.tmp.fasta
 ```
+The generated command was to take unqualified SAM records in `merged.1-2.filtered.sam` and `merged.1-2.tmp.sam` and save those reads in `merged.1-2.tmp.fasta`.
+
+### `2-1`: 95% identity matches to Ararpot11 transcripts, both ends (4bps) of the alignments must be exact matches
 
 ```
 (2-1, mapping to transcripts)
