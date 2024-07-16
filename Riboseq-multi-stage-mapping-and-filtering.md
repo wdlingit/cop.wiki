@@ -5,7 +5,7 @@ Please note that, in all parts, there might be numbers of perl oneliner been app
 Refer the [environment setting](General-setup) for most of used tools. Please raise an issue if there is any questions.
 
 0. [Database construction](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-0)
-1. [Adapter removal and multiplexing reads](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-1)
+1. [Adapter removal and read multiplexing](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-1)
 2. [Multi stage mapping](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2)
-3. Filtering and demultiplexing reads
+3. Filtering and read demultiplexing
 4. Expression level computation
