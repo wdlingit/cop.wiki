@@ -128,31 +128,31 @@ shoot-ctr-0h-r4 64248867
 The way to get read length distribution for each sample from the frequency file.
 ```
 wdlin@comp03:somewhere$ cat merged.freq | perl -ne '
-	chomp; 
-	@t=split; 
-	if($.==1){ 
-		@header=@t; 
-		shift @header; 
-		next 
-	} 
-	$len=length(shift @t); 
-	for($i=0;$i<@t;$i++){ 
-		$hash{$len}{$header[$i]}+=$t[$i] 
-	} 
-	
-	if(eof){ 
-		for $x (@header){ 
-			print "\t$x"; 
-		} 
-		print "\n"; 
-		for $len (sort {$a<=>$b} keys %hash){ 
-			print "$len"; 
-			for $x (@header){ 
-				print "\t$hash{$len}{$x}"; 
-			} 
-			print "\n"; 
-		} 
-	}
+    chomp; 
+    @t=split; 
+    if($.==1){ 
+        @header=@t; 
+        shift @header; 
+        next 
+    } 
+    $len=length(shift @t); 
+    for($i=0;$i<@t;$i++){ 
+        $hash{$len}{$header[$i]}+=$t[$i] 
+    } 
+    
+    if(eof){ 
+        for $x (@header){ 
+            print "\t$x"; 
+        } 
+        print "\n"; 
+        for $len (sort {$a<=>$b} keys %hash){ 
+            print "$len"; 
+            for $x (@header){ 
+                print "\t$hash{$len}{$x}"; 
+            } 
+            print "\n"; 
+        } 
+    }
 ' > summary.lenDist
 
 wdlin@comp03:somewhere$ head summary.lenDist
@@ -171,26 +171,26 @@ wdlin@comp03:somewhere$ head summary.lenDist
 Finally, generate a FASTA file of reads of length 25~50.
 ```
 wdlin@comp03:somewhere$ cat merged.freq | perl -ne '
-	if($.==1){ 
-		print 
-	}else{ 
-		@t=split; 
-		print if length($t[0])>=25 && length($t[0])<=50 
-	}
+    if($.==1){ 
+        print 
+    }else{ 
+        @t=split; 
+        print if length($t[0])>=25 && length($t[0])<=50 
+    }
 ' > merged.freq.1
 
 wdlin@comp03:somewhere$ cat merged.freq.1 | perl -ne '
-	next if $.==1; 
-	$idx++; 
-	chomp; 
-	@t=split; 
-	$seq=shift @t; 
-	$sum=0; 
-	for $x (@t){ 
-		$sum+=$x 
-	} 
-	print ">seq$idx\_Freq=$sum\n$seq\n"
-' > merged.fastad
+    next if $.==1; 
+    $idx++; 
+    chomp; 
+    @t=split; 
+    $seq=shift @t; 
+    $sum=0; 
+    for $x (@t){ 
+        $sum+=$x 
+    } 
+    print ">seq$idx\_Freq=$sum\n$seq\n"
+' > merged.fasta
 
 wdlin@comp03:somewhere$ head merged.fasta
 >seq1_Freq=1
