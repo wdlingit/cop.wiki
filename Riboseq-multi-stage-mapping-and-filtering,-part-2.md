@@ -24,7 +24,7 @@ wdlin@comp03:somewhere$ ls merged.fasta | perl -ne '
     /(.+?)\./; 
     $cmd="Mapping.pl x $_ $1.1-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp $1.1-1.unmapped.sam"; 
     print "\nCMD: $cmd\n"; 
-    system $sCMD;
+    #system $cmd;
 '
 
 CMD: Mapping.pl x merged.1-1.unmapped.sam merged.1-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp merged.1-1.unmapped.sam
@@ -35,13 +35,59 @@ Points to be noticed:
 3. `-p 20 -k 30 --gbar 151 --sensitive`: Bowtie2 parameters. `-p 20` for using 20 threads. `--sensitive` for Bowtie2's preset end-to-end alignment criteria. `-k 30` for reporting at most 30 *qualified* alignments (defined by `--sensitive`). Note that Bowtie2 tends to report only one alignment if this parameter was not set. `--gbar 151` for asking Bowtie2 not to open any alignment gaps in the first 151bps of reads. Taking all Bowtie2 parameters together, the setting here was to ask Bowtie2 not to open any gap and report multiple qualified alignments.
 4. `-ID 0.999 -SamTmp merged.1-1.unmapped.sam`: filtering function provided by the wrapper script. Save only alignments with identity (#matche/read length) no less than `0.999` to the output BAM file, and save those unqualified alignments to `merged.1-1.unmapped.sam`. Note that our reads were all shorter than 51bps so `-ID 0.999` was equal to exact matches. Also note that Bowtie2 reports also *alignments* of read that cannot be mapped. So `merged.1-1.bam` and `merged.1-1.unmapped.sam` should contain all reads in `merged.1-1.unmapped.sam`.
 
+The alignments in `merged.1-1.bam` were mapped to Araport11 transcripts. We applied the following perl oneliner to generate piped commands for transforming alignments to genomic coordinates.
 ```
-(translate 1-1 bam files)
-wdlin@comp03:somewhere$ ls *.1-1.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -Un $1.1-1.filtered.sam -quiet true -filter translation DB/Araport11.strand.model | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo $1.1-1.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J translate --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+wdlin@comp03:somewhere$ ls *.1-1.bam | perl -ne '
+    chomp; /(.+?)\./; 
+    $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -Un $1.1-1.filtered.sam -quiet true -filter translation DB/Araport11.strand.model | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo $1.1-1.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; 
+    print "\nCMD: $cmd\n"; 
+    #system $cmd;
+'
 
-(collect unmapped reads)
-wdlin@comp03:somewhere$ ls *.1-1.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.1-1.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM merged.1-1.bam -O /dev/stdout -Un merged.1-1.filtered.sam -quiet true -filter translation DB/Araport11.strand.model | psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin | samtools view -Sbo merged.1-1.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+```
+Description:
+1. `-M SAM merged.1-1.bam` was to ask the java program `misc.AlignmentFilter2` to read `merged.1-1.bam` as a SAM file.
+2. `-O /dev/stdout` was to output BLAT records (after coordinate transformation) so that the next part of the pipe can handle them.
+3. `-Un merged.1-1.filtered.sam`: save any alignments that found no annotation for coordinate transformation. Theoretically, there should be no reads cannot be transformed.
+4. `-quiet true` was to ask the java program `misc.AlignmentFilter2` not to output program messages other than alignment records.
+5. `-filter translation DB/Araport11.strand.model`: use the `translate` function to translate alignments based on coordinates save in `DB/Araport11.strand.model`. Recall that `DB/Araport11.strand.model` saves exon coordinates of all Araport11 transcripts.
+6. `psl2sam.pl -md DB/TAIR10_chr_all.fas /dev/stdin`: Read [PSL](https://genome.ucsc.edu/FAQ/FAQformat.html#format2) format input and translate them into SAM records with SAM header information. Note that `DB/TAIR10_chr_all.fas` is the genome assembly that we downloaded from EnsemblPlants.
+7. `samtools view -Sbo merged.1-1.translated.bam -T DB/TAIR10_chr_all.fas /dev/stdin`: Read SAM format input and save them in a BAM file named `merged.1-1.translated.bam`.
 
+There are a number of reasons for us to perform this coordinate transforming step:
+1. We compute read counts for genes by computing intersections between alignments and exon intervals of genes in genomic coordinates.
+2. BAM files are usually much smaller than SAM files.
+3. SAMtools operations like `merge` and `sort` accept only BAM files.
+
+The next step was to collect those unqualified reads for the next stage.
+```
+wdlin@comp03:somewhere$ ls *.1-1.*.sam | perl -ne '
+    chomp; 
+    if(/(.+?)_R\d\./){ 
+        $key=$1 
+    }else{ 
+        /(.+?)\./; 
+        $key=$1 
+    } 
+    push @{$hash{$key}},$_; 
+
+    if(eof){ 
+        for $key (sort keys %hash){ 
+            $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.1-1.tmp.fasta"; 
+            print "\nCMD: $cmd\n"; 
+            #system $cmd 
+        } 
+    }
+'
+
+CMD: cat merged.1-1.filtered.sam merged.1-1.unmapped.sam | sam2fas.pl /dev/stdin merged.1-1.tmp.fasta
+```
+The generated command was to take qualified SAM records in `merged.1-1.filtered.sam` and `merged.1-1.unmapped.sam` and save those reads in `merged.1-1.tmp.fasta`.
+
+### `1-2`: exact matching to splicing junctions inferred from RNAseq data
+
+```
 ======== rnaseq-based junction cgff
 
 (generate junction sequences)
