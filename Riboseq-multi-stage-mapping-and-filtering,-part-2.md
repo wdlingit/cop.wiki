@@ -308,7 +308,7 @@ wdlin@comp03:somewhere$ ls *.2-1.tmp.fasta | perl -ne '
 CMD: Mapping.pl x merged.2-1.tmp.fasta merged.2-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive
 ```
 
-Qualified alignments by checking if reads were crossing mid points of junction-spanning sequences. Also, required alignments containing exact matches at the two ends, as well as bases surrounding intronic gaps.
+Qualified alignments by checking if reads were crossing mid points of junction-spanning sequences. Also, required alignments containing exact matches at the two ends, as well as exact matches surrounding intronic gaps.
 ```
 wdlin@comp03:somewhere$ ls *.2-2.bam | perl -ne '
     chomp; 
