@@ -1,6 +1,16 @@
 # Multi stage mapping
 
-leveraging on existing transcriptome annotation and supports from available RNAseq datasets
+The multi staged Riboseq read mapping procedure described in this page is based on one assumption: the existing genome annotation and corresponding RNAseq datasets provide a reliable transcriptome reference. Accordingly, mapping Riboseq reads to this transcriptome reference would be more precise than mapping Riboseq reads directly to the genome assembly.
+
+We used to mark mapping stages with numbers. In this document, mapping stages are: 
+* `1-1`: exact matching to Araport11 transcripts
+* `1-2`: exact matching to splicing junctions inferred from RNAseq data
+* `2-1`: 95% identity matches to Ararpot11 transcripts, both ends (4bps) of the alignments must be exact matches
+* `2-2`: 95% identity matches to splicing junctions inferred from RNAseq data, both ends (4bps) of the alignments must be exact matches
+* `3-1` & `3-2`: direct mapping to Arabidopsis genome with default and fine setting, both ends (4bps) of the alignments must be exact matches
+* `4-1`: 95% identity matches to Ararpot11 transcripts
+* `4-2`: 95% identity matches to splicing junctions inferred from your RNAseq data
+* `5-1` & `5-2`: direct mapping to Arabidopsis genome with default and fine setting
 
 ```
 wdlin@comp03:somewhere$ ls merged.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.1-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp $1.1-1.unmapped.sam"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
