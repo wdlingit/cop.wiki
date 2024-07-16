@@ -1,4 +1,4 @@
-# Adapter removal and multiplexing reads
+# Adapter removal and read multiplexing
 
 ### Adapter removal
 
