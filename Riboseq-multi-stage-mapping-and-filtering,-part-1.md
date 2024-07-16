@@ -12,11 +12,11 @@ CTGTAGGCACCATCAAT
 wdlin@comp03:somewhere$ mkdir trimmo log
 
 wdlin@comp03:somewhere$ ls src/*_R1.fastq.gz | perl -ne '
-	chomp; 
-	/.+\/(.+?)\./; 
-	$cmd="java -jar trimmomatic-0.39.jar SE -threads 20 -phred33 $_ trimmo/$1.fastq.gz ILLUMINACLIP:linker.txt:2:9:9 MINLEN:15 >> log/$1\_trimmolog 2>&1"; 
-	print "\nCMD: $cmd\n"; 
-	#system $cmd;
+    chomp; 
+    /.+\/(.+?)\./; 
+    $cmd="java -jar trimmomatic-0.39.jar SE -threads 20 -phred33 $_ trimmo/$1.fastq.gz ILLUMINACLIP:linker.txt:2:9:9 MINLEN:15 >> log/$1\_trimmolog 2>&1"; 
+    print "\nCMD: $cmd\n"; 
+    #system $cmd;
 '
 ```
 
@@ -46,41 +46,41 @@ total 9757672
 -rwxrwxr-x 1 wdlin wdlin 1365370672 Jul 15 22:52 shoot-ctr-0h-r4.fastq.gz
 
 wdlin@comp03:somewhere$ ls trimmo/*.fastq.gz | perl -ne '
-	chomp; /.+\/(.+?)\./; 
-	print "FILE: $1\n"; $
-	cmd="gzip -dc $_"; 
-	system $cmd
+    chomp; /.+\/(.+?)\./; 
+    print "FILE: $1\n"; $
+    cmd="gzip -dc $_"; 
+    system $cmd
 ' | perl -ne '
-	if(/^FILE: (\S+)/){ 
-		$file=$1; 
-		$files{$file}=1; 
-		$cnt=0 
-	}else{ 
-		$cnt++; 
-		if(($cnt%4)==2){ 
-			chomp; 
-			$hash{$_}{$file}++ 
-		} 
-	} 
-	
-	if(eof){ 
-		print "SEQ"; 
-		for $file (sort keys %files){ 
-			print "\t$file" 
-		} 
-		print "\n"; 
-		for $seq (keys %hash){ 
-			print "$seq"; 
-			for $file (sort keys %files){ 
-				if(exists $hash{$seq}{$file}){ 
-					print "\t$hash{$seq}{$file}" 
-				}else{ 
-					print "\t0" 
-				} 
-			} 
-			print "\n" 
-		} 
-	}
+    if(/^FILE: (\S+)/){ 
+        $file=$1; 
+        $files{$file}=1; 
+        $cnt=0 
+    }else{ 
+        $cnt++; 
+        if(($cnt%4)==2){ 
+            chomp; 
+            $hash{$_}{$file}++ 
+        } 
+    } 
+    
+    if(eof){ 
+        print "SEQ"; 
+        for $file (sort keys %files){ 
+            print "\t$file" 
+        } 
+        print "\n"; 
+        for $seq (keys %hash){ 
+            print "$seq"; 
+            for $file (sort keys %files){ 
+                if(exists $hash{$seq}{$file}){ 
+                    print "\t$hash{$seq}{$file}" 
+                }else{ 
+                    print "\t0" 
+                } 
+            } 
+            print "\n" 
+        } 
+    }
 ' > merged.freq
 ```
 
@@ -97,23 +97,23 @@ GGGAACGCAACAATGTTGGGAAACGAT     2       2       0       2       0       0       
 The way to obtain read counts for each sample from the frequency file.
 ```
 wdlin@comp03:somewhere$ cat merged.freq | perl -ne '
-	chomp; 
-	@t=split; 
-	if($.==1){ 
-		@header=@t; 
-		shift @header; 
-		next 
-	} 
-	shift @t; 
-	for($i=0;$i<@t;$i++){ 
-		$hash{$i}+=$t[$i] 
-	} 
-	
-	if(eof){ 
-		for $i (sort keys %hash){ 
-			print "$header[$i]\t$hash{$i}\n" 
-		} 
-	}
+    chomp; 
+    @t=split; 
+    if($.==1){ 
+        @header=@t; 
+        shift @header; 
+        next 
+    } 
+    shift @t; 
+    for($i=0;$i<@t;$i++){ 
+        $hash{$i}+=$t[$i] 
+    } 
+    
+    if(eof){ 
+        for $i (sort keys %hash){ 
+            print "$header[$i]\t$hash{$i}\n" 
+        } 
+    }
 '
 root-ctr-0h-r1  58082938
 root-ctr-0h-r2  67623514
