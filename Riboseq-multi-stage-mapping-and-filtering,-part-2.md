@@ -87,28 +87,101 @@ The generated command was to take qualified SAM records in `merged.1-1.filtered.
 
 ### `1-2`: exact matching to splicing junctions inferred from RNAseq data
 
+In addition to transcripts in the database, RNAseq datasets (especially those made under the same experiment conditions with Riboseq dataset) can provide a good reference for Riboseq read mapping. In this stage, we generated *junction-spanning sequences* where the *junctions* were not covered by the Araport11 transcriptome database. In so doing, mapping Riboseq reads to these sequences can help us to obtain alignments cannot be inferred by Araport11 transcriptome.
+
 ```
-======== rnaseq-based junction cgff
+wdlin@comp03:somewhere$ ls RNAseq_folder/rnaseq_*.merged.bam | perl -ne '
+	chomp; 
+	push @arr,$_; 
+	
+	if(eof){ 
+		$cmd="java -classpath rackj.jar:sam-1.89.jar special.JunctionCGFF -M SAM ".join(" -M SAM ",@arr)." -O DB/RNAseqJunction -minB 10 -minDepth 10 -minSplicingPos 4 -flanking 49 -model DB/Araport11.strand.model"; 
+		print "\nCMD: $cmd\n"; 
+		#system $cmd 
+	}
+'
 
-(generate junction sequences)
-wdlin@comp03:somewhere$ ls rnaseq_*.merged.bam | perl -ne 'next if /sorted/ || /test/; print' | perl -ne 'chomp; push @arr,$_; if(eof){ $cmd="java -classpath rackj.jar:sam-1.89.jar special.JunctionCGFF -M SAM ".join(" -M SAM ",@arr)." -O RNAseqJunction -minB 10 -minDepth 10 -minSplicingPos 4 -flanking 49 -model DB/Araport11.strand.model"; print "\nCMD: $cmd\n"; system $cmd }'
+wdlin@comp03:somewhere$ head DB/RNAseqJunction.cgff
+>splice.1       Chr1    4228    4554
+4228    4276
+4506    4554
+>splice.2       Chr1    7399    7612
+7399    7447
+7564    7612
+>splice.3       Chr1    7780    7990
+7780    7828
+7942    7990
+>splice.4       Chr1    7783    7990
+```
+In above block, the perl oneliner command was to list all RNAseq BAM files (sorted by name) and generate the command to compute all junctions in those RNAseq BAM file. Reported junction coordinates would be represented by two 49bp intervals (`-flanking 49`, also see first few lines of `DB/RNAseqJunction.cgff`), where each of them were supported by at least 10 reads (`-minDepth 10`). Junctions available in the Araport11 database were removed (`-model DB/Araport11.strand.model`).
 
-wdlin@comp03:somewhere$ cp RNAseqJunction.cgff DB
-
+Since these junctions not available in the Araport11 database were saved in coordinates, we applied `SeqGen.pl` to generate those 98bp junction-spanning sequences and built Bowtie2 index.
+```
 wdlin@comp03:somewhere/DB$ SeqGen.pl araport11.rnaJunction.fasta TAIR10_chr_all.fas RNAseqJunction.cgff
 
-(build index)
 wdlin@comp03:somewhere/DB$ bowtie2-build araport11.rnaJunction.fasta araport11.rnaJunction
+```
 
+The following perl oneliner was to make sure sequences were all 98bp long.
+```
 (check length distribution of junction sequences)
-wdlin@comp03:somewhere$ cat DB/araport11.rnaJunction.fasta | perl -ne 'chomp; if(/^>(\S+)/){ $id=$1 }else{ $hash{$id}+=length($_) } if(eof){ for $key (keys %hash){ print "$hash{$key}\n" } }' | perl -ne 'chomp; $hash{$_}++; if(eof){ for $key (sort {$a<=>$b} keys %hash){ print "$key\t$hash{$key}\n" } }'
-98      36673
+wdlin@comp03:somewhere$ cat DB/araport11.rnaJunction.fasta | perl -ne '
+    chomp; 
+    if(/^>(\S+)/){ 
+        $id=$1 
+    }else{ 
+        $hash{$id}+=length($_) 
+    } 
+    if(eof){ 
+        for $key (keys %hash){ 
+            print "$hash{$key}\n" 
+        } 
+    }
+' | perl -ne '
+    chomp; 
+    $hash{$_}++; 
+    if(eof){ 
+        for $key (sort {$a<=>$b} keys %hash){ 
+            print "$key\t$hash{$key}\n" 
+        }
+    }
+'
+98      57991
+```
 
-(generate junction mid CGFF)
-wdlin@comp03:somewhere$ cat DB/araport11.rnaJunction.fasta | perl -ne 'chomp; if(/^>(\S+)/){ $id=$1 }else{ $hash{$id}+=length($_) } if(eof){ for $key (sort {$a cmp $b} keys %hash){ print "$key\t$hash{$key}\n" } }' | perl -ne 'chomp; ($id,$len)=split; print ">$id\t$id\t".($len/2)."\t".($len/2+1)."\n".($len/2)."\t".($len/2+1)."\n"' > DB/araport11.rnaJunction.mid.cgff
+These junction-spanning sequences were aimed to align junction-spanning Riboseq reads correctly. In order to *unqualify* those Riboseq reads mapping to junction-spanning sequences but not crossing the junctions, the following perl oneliner was applied to generate coordinates of *mid points* of junction-spanning seqeunces.
+```
+wdlin@comp03:somewhere$ cat DB/araport11.rnaJunction.fasta | perl -ne '
+	chomp; 
+	if(/^>(\S+)/){ 
+		$id=$1 
+	}else{ 
+		$hash{$id}+=length($_) 
+	} 
+	if(eof){ 
+		for $key (sort {$a cmp $b} keys %hash){ 
+			print "$key\t$hash{$key}\n" 
+		} 
+	}
+' | perl -ne '
+	chomp; 
+	($id,$len)=split; 
+	print ">$id\t$id\t".($len/2)."\t".($len/2+1)."\n".($len/2)."\t".($len/2+1)."\n"
+' > DB/araport11.rnaJunction.mid.cgff
 
-========
-
+wdlin@comp03:somewhere$ head DB/araport11.rnaJunction.mid.cgff
+>splice.1       splice.1        49      50
+49      50
+>splice.10      splice.10       49      50
+49      50
+>splice.100     splice.100      49      50
+49      50
+>splice.1000    splice.1000     49      50
+49      50
+>splice.10000   splice.10000    49      50
+49      50
+```
+```
 (1-2, mapping to junction spanning seqs)
 wdlin@comp03:somewhere$ ls *.1-1.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.1-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive -ID 0.999 -SamTmp $1.1-2.tmp.sam"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
 
