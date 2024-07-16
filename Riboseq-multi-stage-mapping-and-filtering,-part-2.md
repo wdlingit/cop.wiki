@@ -9,7 +9,7 @@ We used to mark mapping stages with numbers. In this document, mapping stages ar
 * `2-2`: 95% identity matches to splicing junctions inferred from RNAseq data, both ends (4bps) of the alignments must be exact matches
 * `3-1` & `3-2`: direct mapping to Arabidopsis genome with default and fine setting, both ends (4bps) of the alignments must be exact matches
 * `4-1`: 95% identity matches to Ararpot11 transcripts
-* `4-2`: 95% identity matches to splicing junctions inferred from your RNAseq data
+* `4-2`: 95% identity matches to splicing junctions inferred from RNAseq data
 * `5-1` & `5-2`: direct mapping to Arabidopsis genome with default and fine setting
 
 Commands in this document are not only for multiplexed Riboseq reads. They can be applied to separate FASTQ files.
@@ -348,26 +348,98 @@ CMD: cat merged.2-2.filtered.sam merged.2-2.unmapped.sam | sam2fas.pl /dev/stdin
 ### `3-1` & `3-2`: direct mapping to Arabidopsis genome with default and fine setting, both ends (4bps) of the alignments must be exact matches
 
 ```
-(3-1, mapping to genome - first run)
-wdlin@comp03:somewhere$ ml BLAT/3.5-GCC-9.3.0
+wdlin@comp03:somewhere$ ls *.2-2.tmp.fasta | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="Mapping.pl -split 20 x $_ $1.3-1.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna"; 
+    print "\nCMD: $cmd\n"; 
+    #system $sCMD;
+'
 
-wdlin@comp03:somewhere$ ls *.2-2.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl -split 20 x $_ $1.3-1.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+CMD: Mapping.pl -split 20 x merged.2-2.tmp.fasta merged.3-1.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna
+```
 
-(ID95 J2 minB8 filtering - first run)
-wdlin@comp03:somewhere$ ls *.3-1.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.3-1.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo $1.3-1.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J filter --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+```
+wdlin@comp03:somewhere$ ls *.3-1.bam | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.3-1.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo $1.3-1.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; 
+    print "\nCMD: $cmd\n"; 
+    #system $sCMD;
+'
 
-(collect filtered reads - first run)
-wdlin@comp03:somewhere$ ls *.3-1.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.3-1.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun merged.3-1.bam -O /dev/stdout -Un merged.3-1.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo merged.3-1.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+```
+```
+wdlin@comp03:somewhere$ ls *.3-1.*.sam | perl -ne '
+    chomp; 
+    if(/(.+?)_R\d\./){ 
+        $key=$1 
+    }else{ 
+        /(.+?)\./; 
+        $key=$1 
+    } 
+    push @{$hash{$key}},$_; 
+    
+    if(eof){ 
+        for $key (sort keys %hash){ 
+            $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.3-1.tmp.fasta"; 
+            print "\nCMD: $cmd\n"; 
+            #system $cmd 
+        } 
+    }
+'
 
-(3-2, mapping to genome - second run)
-wdlin@comp03:somewhere$ ls *.3-1.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl -split 20 x $_ $1.3-2.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna -minMatch=1 -minScore=14 -tileSize=9"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+CMD: cat merged.3-1.filtered.sam | sam2fas.pl /dev/stdin merged.3-1.tmp.fasta
+```
+```
+wdlin@comp03:somewhere$ ls *.3-1.tmp.fasta | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="Mapping.pl -split 20 x $_ $1.3-2.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna -minMatch=1 -minScore=14 -tileSize=9"; 
+    print "\nCMD: $cmd\n";
+    #system $sCMD;
+'
 
-(ID95 J2 minB8 filtering - second run)
-wdlin@comp03:somewhere$ ls *.3-2.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.3-2.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo $1.3-2.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J filter --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+CMD: Mapping.pl -split 20 x merged.3-1.tmp.fasta merged.3-2.bam MappingBlat.pl -unmap -md -target DB/TAIR10_chr_all.fas -q=rna -t=dna -minMatch=1 -minScore=14 -tileSize=9
+```
+```
+wdlin@comp03:somewhere$ ls *.3-2.bam | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -Un $1.3-2.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo $1.3-2.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; 
+    print "\nCMD: $cmd\n"; 
+    #system $sCMD;
+'
 
-(collect filtered reads - second run)
-wdlin@comp02:somewhere$ ls *.3-2.*.sam | perl -ne 'chomp; if(/(.+?)_R\d\./){ $key=$1 }else{ /(.+?)\./; $key=$1 } push @{$hash{$key}},$_; if(eof){ for $key (sort keys %hash){ $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.3-2.tmp.fasta"; print "\nCMD: $cmd\n"; system $cmd } }'
+CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun merged.3-2.bam -O /dev/stdout -Un merged.3-2.filtered.sam -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter ExactEnds 4 -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo merged.3-2.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+```
+```
+wdlin@comp02:somewhere$ ls *.3-2.*.sam | perl -ne '
+    chomp; 
+    if(/(.+?)_R\d\./){ 
+        $key=$1 
+    }else{ 
+        /(.+?)\./; 
+        $key=$1 
+    } 
+    push @{$hash{$key}},$_; 
+    
+    if(eof){ 
+        for $key (sort keys %hash){ 
+            $cmd="cat @{$hash{$key}} | sam2fas.pl /dev/stdin $key.3-2.tmp.fasta"; 
+            print "\nCMD: $cmd\n"; 
+            #system $cmd 
+        } 
+    }
+'
 
+CMD: cat merged.3-2.filtered.sam | sam2fas.pl /dev/stdin merged.3-2.tmp.fasta
+```
+
+### `4-1`: 95% identity matches to Ararpot11 transcripts
+
+```
 (4-1, mapping to transcripts)
 wdlin@comp02:somewhere$ ls *.3-2.tmp.fasta | perl -ne 'chomp; /(.+?)\./; $cmd="Mapping.pl x $_ $1.4-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive-local"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J mapping --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
 
