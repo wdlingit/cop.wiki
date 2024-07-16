@@ -295,6 +295,7 @@ CMD: cat merged.2-1.filtered.sam merged.2-1.unmapped.sam | sam2fas.pl /dev/stdin
 
 ### `2-2`: 95% identity matches to splicing junctions inferred from RNAseq data, both ends (4bps) of the alignments must be exact matches
 
+Mapped reads in `merged.2-1.tmp.fasta` to junction-spanning sequences.
 ```
 wdlin@comp03:somewhere$ ls *.2-1.tmp.fasta | perl -ne '
     chomp; 
@@ -305,7 +306,10 @@ wdlin@comp03:somewhere$ ls *.2-1.tmp.fasta | perl -ne '
 '
 
 CMD: Mapping.pl x merged.2-1.tmp.fasta merged.2-2.bam MappingBowtie.pl -target DB/araport11.rnaJunction -p 20 -k 30 --gbar 151 --sensitive
+```
 
+Qualified alignments by checking if reads were crossing mid points of junction-spanning sequences. Also, required alignments containing exact matches at the two ends, as well as bases surrounding intronic gaps.
+```
 wdlin@comp03:somewhere$ ls *.2-2.bam | perl -ne '
     chomp; 
     /(.+?)\./; 
@@ -315,8 +319,10 @@ wdlin@comp03:somewhere$ ls *.2-2.bam | perl -ne '
 '
 
 CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun merged.2-2.bam -O /dev/stdout -Un merged.2-2.unmapped.sam -quiet true -filter gene -GFF DB/araport11.rnaJunction.mid.cgff -min 2 -filter translation DB/RNAseqJunction.cgff | psl2samG.pl -md DB/TAIR10_chr_all.fas /dev/stdin | java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun /dev/stdin -O /dev/stdout -Un merged.2-2.filtered.sam -quiet true -filter ID 0.95 -filter ExactEnds 4 -filter ExactIntron 2 | samtools view -Sbo merged.2-2.pass.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+```
 
-(collect unmapped reads)
+Saved reads of unqualified alignments in `merged.2-2.filtered.sam` and `merged.2-2.unmapped.sam` into `merged.2-2.tmp.fasta`.
+```
 wdlin@comp03:somewhere$ ls *.2-2.*.sam | perl -ne '
     chomp; 
     if(/(.+?)_R\d\./){ 
