@@ -31,7 +31,7 @@ CMD: java -jar trimmomatic-0.39.jar SE -threads 20 -phred33 src/riboseq_root_ES_
 
 ### Riboseq read multiplexing
 
-According to our experiences, Riboseq reads used to be duplicated. It is worth doing read multiplexing/demultiplexing when the total number of reads in a project is large, especially because our some of our mapping steps are time consuming. The read multiplexing technique is to save a frequency file recording which sequence is appearing how many times in which sample. The following perl oneliner is to read all `.fastq.gz` files in `trimmo` folder and save `merged.freq` as the frequency file.
+According to our experiences, Riboseq reads used to be duplicated. It is worth doing read multiplexing/demultiplexing when the total number of reads in a project is large, especially because some of our mapping steps are time consuming. The read multiplexing technique is to save a frequency file recording which sequence is appearing how many times in which sample. The following perl oneliner is to read all `.fastq.gz` files in `trimmo` folder and save `merged.freq` as the frequency file.
 
 ```
 wdlin@comp03:somewhere$ ls -l trimmo/
