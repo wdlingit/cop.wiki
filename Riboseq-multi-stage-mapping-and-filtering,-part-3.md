@@ -2,12 +2,12 @@
 
 ### Read demultiplexing
 
-Following the [Riboseq multiplexing steps](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-1) and [the multi stage mapping procedure](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2), there were the following three files:
+Following the [Riboseq multiplexing steps](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-1) and [the multi stage mapping procedure](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2), there are the following three files:
 1. `merged.fasta`: a FASTA file storing only nonredundant Riboseq reads,
 2. `merged.freq`: a frequency file storing read frequencies in all samples, and
 3. `merged.merged.bam`: the BAM file storing qualified alignments of `merged.fasta`
 
-The following perl oneliner was applied to *demultiplex* alignments in `merged.merged.bam` and save SAM files int folder `multiply0`. In short, the perl oneliner reads frequency information from `merged.freq`
+The following perl oneliner was applied to *demultiplex* alignments in `merged.merged.bam` and save SAM files int folder `multiply0`. In short, the perl oneliner read frequency information from `merged.freq`, duplicated alignments by different times according to the read frequencies in samples, and save duplicated alignments into SAM files.
 ```
 wdlin@comp02:somewhere$ mkdir multiply0
 
@@ -47,6 +47,7 @@ wdlin@comp02:somewhere$ samtools view merged.merged.bam | perl -ne '
 '
 ```
 
+Since SAM files were space consuming, we applied the following perl oneliner to generate commands to sort SAM records by read names and saved them into BAM files. After that, SAM files were removed.
 ```
 wdlin@comp02:somewhere$ ls multiply?/*.sam | perl -ne '
     chomp; 
@@ -57,6 +58,29 @@ wdlin@comp02:somewhere$ ls multiply?/*.sam | perl -ne '
 '
 
 wdlin@comp02:somewhere$ rm multiply?/*.sam
+```
+
+Here are some observations on the demultiplexing. The first read in `multiply0/root-ctr-0h-r1.name.bam` is `seq2`, which was multiplied by 10 times. Its sequence is `AAAACGGGGGGGGCAAGTGTTCTTCGG` by looking up `merged.fasta`. In the frequency file `merged.freq`, the frequency of sequence  `AAAACGGGGGGGGCAAGTGTTCTTCGG` in `root-ctr-0h-r1` is exactly 10.
+```
+wdlin@comp02:somewhere$ samtools view multiply0/root-ctr-0h-r1.name.bam | head -10
+seq2_Freq=20_1  16      ChrM    362730  0       27M     *       0       0       CCGAAGAACACTTGCCCCCCCCGTTTT     *  NM:i:0   XM:i:0  MD:Z:27
+seq2_Freq=20_2  16      ChrM    362730  0       27M     *       0       0       CCGAAGAACACTTGCCCCCCCCGTTTT     *  NM:i:0   XM:i:0  MD:Z:27
+seq2_Freq=20_3  16      ChrM    362730  0       27M     *       0       0       CCGAAGAACACTTGCCCCCCCCGTTTT     *  NM:i:0   XM:i:0  MD:Z:27
+seq2_Freq=20_4  16      ChrM    362730  0       27M     *       0       0       CCGAAGAACACTTGCCCCCCCCGTTTT     *  NM:i:0   XM:i:0  MD:Z:27
+seq2_Freq=20_5  16      ChrM    362730  0       27M     *       0       0       CCGAAGAACACTTGCCCCCCCCGTTTT     *  NM:i:0   XM:i:0  MD:Z:27
+seq2_Freq=20_6  16      ChrM    362730  0       27M     *       0       0       CCGAAGAACACTTGCCCCCCCCGTTTT     *  NM:i:0   XM:i:0  MD:Z:27
+seq2_Freq=20_7  16      ChrM    362730  0       27M     *       0       0       CCGAAGAACACTTGCCCCCCCCGTTTT     *  NM:i:0   XM:i:0  MD:Z:27
+seq2_Freq=20_8  16      ChrM    362730  0       27M     *       0       0       CCGAAGAACACTTGCCCCCCCCGTTTT     *  NM:i:0   XM:i:0  MD:Z:27
+seq2_Freq=20_9  16      ChrM    362730  0       27M     *       0       0       CCGAAGAACACTTGCCCCCCCCGTTTT     *  NM:i:0   XM:i:0  MD:Z:27
+seq2_Freq=20_10 16      ChrM    362730  0       27M     *       0       0       CCGAAGAACACTTGCCCCCCCCGTTTT     *  NM:i:0   XM:i:0  MD:Z:27
+
+wdlin@comp02:somewhere$ cat merged.fasta | grep -A 1 seq2_Freq
+>seq2_Freq=20
+AAAACGGGGGGGGCAAGTGTTCTTCGG
+
+wdlin@comp02:somewhere$ cat merged.freq | perl -ne '@t=split; print $_ if $.==1 || $t[0] eq "AAAACGGGGGGGGCAAGTGTTCTTCGG"'
+SEQ     root-ctr-0h-r1  root-ctr-0h-r2  root-ctr-0h-r3  root-ctr-0h-r4  shoot-ctr-0h-r1 shoot-ctr-0h-r2 shoot-ctr-0h-r3     shoot-ctr-0h-r4
+AAAACGGGGGGGGCAAGTGTTCTTCGG     10      5       3       2       0       0       0       0
 ```
 
 ### Identify regions extensively covered by multi reads
