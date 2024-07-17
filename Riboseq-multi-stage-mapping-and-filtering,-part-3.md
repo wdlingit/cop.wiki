@@ -86,34 +86,23 @@ AAAACGGGGGGGGCAAGTGTTCTTCGG     10      5       3       2       0       0       
 ### Identify regions extensively covered by multi reads
 
 ```
-(select reads with at least two TOP alignments)
-wdlin@comp02:somewhere$ ls multiply0/*.name.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -quiet true -filter top true -filter multi -min 2 | samtools view -Sbo $1.multi.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J filter --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+wdlin@comp02:somewhere$ ls multiply0/*.name.bam | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="java misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -quiet true -filter top true -filter multi -min 2 | samtools view -Sbo $1.multi.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; 
+    print "\nCMD: $cmd\n"; 
+    #system $cmd;
+'
 
-(MappingInfoRecover & TranscriptomeRecover)
-wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne 'chomp; push @list,"-M SAM $_"; if(eof){ $cmd="java rnaseq.MappingInfoRecover ".join(" ",@list)." -O MULTI -multi true"; print "$cmd\n"; system $cmd }'
-java rnaseq.MappingInfoRecover -M SAM riboseq_root_ES_r1_R1.multi.bam -M SAM riboseq_root_ES_r2_R1.multi.bam -M SAM riboseq_root_ES_r3_R1.multi.bam -M SAM riboseq_root_ES_r4_R1.multi.bam -M SAM riboseq_root_nFe_r1_R1.multi.bam -M SAM riboseq_root_nFe_r2_R1.multi.bam -M SAM riboseq_root_nFe_r3_R1.multi.bam -M SAM riboseq_root_nFe_r4_R1.multi.bam -M SAM riboseq_shoot_ES_r1_R1.multi.bam -M SAM riboseq_shoot_ES_r2_R1.multi.bam -M SAM riboseq_shoot_ES_r4_R1.multi.bam -M SAM riboseq_shoot_nFe_r1_R1.multi.bam -M SAM riboseq_shoot_nFe_r2_R1.multi.bam -M SAM riboseq_shoot_nFe_r4_R1.multi.bam -O MULTI -multi true
-program: MappingInfoRecover
-mapping method/filename (-M):
-  SAM : riboseq_root_ES_r1_R1.multi.bam
-  SAM : riboseq_root_ES_r2_R1.multi.bam
-  SAM : riboseq_root_ES_r3_R1.multi.bam
-  SAM : riboseq_root_ES_r4_R1.multi.bam
-  SAM : riboseq_root_nFe_r1_R1.multi.bam
-  SAM : riboseq_root_nFe_r2_R1.multi.bam
-  SAM : riboseq_root_nFe_r3_R1.multi.bam
-  SAM : riboseq_root_nFe_r4_R1.multi.bam
-  SAM : riboseq_shoot_ES_r1_R1.multi.bam
-  SAM : riboseq_shoot_ES_r2_R1.multi.bam
-  SAM : riboseq_shoot_ES_r4_R1.multi.bam
-  SAM : riboseq_shoot_nFe_r1_R1.multi.bam
-  SAM : riboseq_shoot_nFe_r2_R1.multi.bam
-  SAM : riboseq_shoot_nFe_r4_R1.multi.bam
-output prefix (-O): MULTI
-block join factor (-J): 2
-identity cutoff (-ID): 0.95
-minimum block (-min): 8
-check mate-pair (-mate, 0 for no check): 0
-include multi reads (-multi): true
+wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne '
+    chomp; 
+    push @list,"-M SAM $_"; 
+    if(eof){ 
+        $cmd="java rnaseq.MappingInfoRecover ".join(" ",@list)." -O MULTI -multi true"; 
+        print "\nCMD: $cmd\n"; 
+        system $cmd 
+    }
+'
 
 wdlin@comp02:somewhere/multiply0$ java rnaseq.TranscriptomeRecover -GFF ../DB/Araport11.strand.cgff -model /dev/null -exon MULTI.exonInfo -intron MULTI.intronInfo -O MULTI
 program: TranscriptomeRecover
@@ -132,11 +121,28 @@ Adjustment process
 Intron boundry adjustment process
 Reporting
 
-(RPKMComputer)
-wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java rnaseq.RPKMComputer -GFF MULTI.extdCGFF -M SAM $_ -O $1.multi"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J rpkm --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD'
+wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="java rnaseq.RPKMComputer -GFF MULTI.extdCGFF -M SAM $_ -O $1.multi"; 
+    print "\nCMD: $cmd\n"; 
+    #system $cmd
+'
 
 (get top multi-high regions)
-wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne 'next if /^#/; chomp; @token=split; $hash{$token[0]}+=$token[2]; $sum+=$token[2]; if(eof){ for $key (sort {$hash{$b}<=>$hash{$a}} keys %hash){ $add+=$hash{$key}/$sum; print "$key\t$hash{$key}\t$add\n" } }' | head -20
+wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne '
+    next if /^#/; 
+    chomp; 
+    @token=split; 
+    $hash{$token[0]}+=$token[2]; 
+    $sum+=$token[2]; 
+    if(eof){ 
+        for $key (sort {$hash{$b}<=>$hash{$a}} keys %hash){ 
+            $add+=$hash{$key}/$sum; 
+            print "$key\t$hash{$key}\t$add\n" 
+        } 
+    }
+' | head -20
 AT2G01010       224357763.833333        0.248122134975787
 AT3G41768       224357759.333333        0.496244264974925
 AT3G06365       98350346.8333333        0.60501205448643
@@ -159,10 +165,36 @@ ATCG01170       2180987 0.98353839575705
 ATCG00960       2180987 0.985950396757365
 
 (take first 15 regions for multi high filtering)
-wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne 'next if /^#/; chomp; @token=split; $hash{$token[0]}+=$token[2]; $sum+=$token[2]; if(eof){ for $key (sort {$hash{$b}<=>$hash{$a}} keys %hash){ $add+=$hash{$key}/$sum; print "$key\t$hash{$key}\t$add\n" } }' | head -15 > multihigh.list
+wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne '
+    next if /^#/; 
+    chomp; @token=split; 
+    $hash{$token[0]}+=$token[2]; 
+    $sum+=$token[2]; 
+    if(eof){ 
+        for $key (sort {$hash{$b}<=>$hash{$a}} keys %hash){ 
+            $add+=$hash{$key}/$sum; 
+            print "$key\t$hash{$key}\t$add\n" 
+        } 
+    }
+' | head -15 > multihigh.list
 
 (CGFF for filtering)
-wdlin@comp01:somewhere/multiply0$ cat MULTI.extdCGFF | perl -ne 'if($.==1){ open(FILE,"<multihigh.list"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $hash{$s[0]}=1 } close FILE } if(/^>(\S+)/){ $flag=0; $flag=1 if exists $hash{$1} } print if $flag' > selected.cgff
+wdlin@comp01:somewhere/multiply0$ cat MULTI.extdCGFF | perl -ne '
+    if($.==1){ 
+        open(FILE,"<multihigh.list"); 
+        while($line=<FILE>){ 
+            chomp $line; 
+            @s=split(/\s+/,$line); 
+            $hash{$s[0]}=1 
+        } 
+        close FILE 
+    } 
+    if(/^>(\S+)/){ 
+        $flag=0; 
+        $flag=1 if exists $hash{$1} 
+    }
+    print if $flag
+' > selected.cgff
 ```
 
 ### Read filtering
