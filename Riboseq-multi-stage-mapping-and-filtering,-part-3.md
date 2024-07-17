@@ -7,11 +7,11 @@ Following the [Riboseq multiplexing steps](https://github.com/wdlingit/cop/wiki/
 2. `merged.freq`: a frequency file storing read frequencies in all samples, and
 3. `merged.merged.bam`: the BAM file storing qualified alignments of `merged.fasta`
 
-The following step
+The following perl oneliner was applied to *demultiplex* alignments in `merged.merged.bam` and save SAM files int folder `multiply0`. In short, the perl oneliner reads frequency information from `merged.freq`
 ```
 wdlin@comp02:somewhere$ mkdir multiply0
 
-wdlin@comp02:somewhere$ samtools view riboseq_merged.merged.bam | perl -ne '
+wdlin@comp02:somewhere$ samtools view merged.merged.bam | perl -ne '
     if($.==1){ 
         open(FILE,"<merged.freq"); 
         $line=<FILE>; 
