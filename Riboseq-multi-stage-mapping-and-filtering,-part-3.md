@@ -2,13 +2,70 @@
 
 ### Read demultiplexing
 
+Following the [Riboseq multiplexing steps](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-1) and [the multi stage mapping procedure](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2), there were the following three files:
+1. `merged.fasta`: a FASTA file storing only nonredundant Riboseq reads,
+2. `merged.freq`: a frequency file storing read frequencies in all samples, and
+3. `merged.merged.bam`: the BAM file storing qualified alignments of `merged.fasta`
+
+The following step
 ```
 wdlin@comp02:somewhere$ mkdir multiply0
 
-(extract alignments for each samples)
-wdlin@comp02:somewhere$ samtools view riboseq_merged.merged.bam | perl -ne 'if($.==1){ open(FILE,"<merged.freq"); $line=<FILE>; @samples=split(/\s+/,$line); shift @samples; while($line=<FILE>){ @s=split(/\s+/,$line); $seq=shift @s; for($idx=0;$idx<@s;$idx++){ $freq{$seq}{$samples[$idx]}=$s[$idx] } } close FILE } chomp; @t=split; $seq=$t[9]; if($t[1]&16){ $seq=reverse $seq; $seq=~tr/ACGT/TGCA/ } $len=length($seq); $strand="forward"; $strand="reverse" if $t[1]&16; for $sample (@samples){ $hash{$sample}{$_}+=$freq{$seq}{$sample} if $freq{$seq}{$sample}>0 } if(eof STDIN){ for $filename (keys %hash){ open(FILE,">multiply0/$filename.sam"); for $rec (keys %{$hash{$filename}}){ @t=split(/\s+/,$rec); $id=$t[0]; for $x (1..$hash{$filename}{$rec}){ $t[0]="$id\_$x"; $rec=join("\t",@t); print FILE "$rec\n" } } close FILE } }'
+wdlin@comp02:somewhere$ samtools view riboseq_merged.merged.bam | perl -ne '
+    if($.==1){ 
+        open(FILE,"<merged.freq"); 
+        $line=<FILE>; 
+        @samples=split(/\s+/,$line); 
+        shift @samples; 
+        while($line=<FILE>){ 
+            @s=split(/\s+/,$line); 
+            $seq=shift @s; 
+            for($idx=0;$idx<@s;$idx++){ 
+                $freq{$seq}{$samples[$idx]}=$s[$idx] 
+            }
+        } 
+        close FILE 
+    } 
+    chomp; 
+    @t=split; 
+    $seq=$t[9]; 
+    if($t[1]&16){ 
+        $seq=reverse $seq; 
+        $seq=~tr/ACGT/TGCA/ 
+    } 
+    $len=length($seq); 
+    $strand="forward"; 
+    $strand="reverse" if $t[1]&16; 
+    for $sample (@samples){ 
+        $hash{$sample}{$_}+=$freq{$seq}{$sample} if $freq{$seq}{$sample}>0 
+    } 
+    
+    if(eof STDIN){ 
+        for $filename (keys %hash){ 
+            open(FILE,">multiply0/$filename.sam"); 
+            for $rec (keys %{$hash{$filename}}){ 
+                @t=split(/\s+/,$rec); 
+                $id=$t[0]; 
+                for $x (1..$hash{$filename}{$rec}){ 
+                    $t[0]="$id\_$x"; 
+                    $rec=join("\t",@t); 
+                    print FILE "$rec\n" 
+                } 
+            } 
+            close FILE 
+        } 
+    }
+'
+```
 
-wdlin@comp02:somewhere$ ls multiply?/*.sam | perl -ne 'chomp; /(.+?)\./; $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7  -o $1.name.bam /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J sort --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+```
+wdlin@comp02:somewhere$ ls multiply?/*.sam | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7  -o $1.name.bam /dev/stdin"; 
+    print "\nCMD: $cmd\n"; 
+    #system $cmd;
+'
 
 wdlin@comp02:somewhere$ rm multiply?/*.sam
 ```
