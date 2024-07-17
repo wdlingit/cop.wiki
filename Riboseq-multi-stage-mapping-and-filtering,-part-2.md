@@ -3,14 +3,14 @@
 The multi stage Riboseq read mapping procedure described in this page is based on one assumption: the existing genome annotation and corresponding RNAseq datasets provide a reliable transcriptome reference. Accordingly, mapping Riboseq reads to this transcriptome reference would be more precise than mapping Riboseq reads directly to the genome assembly. In the multi stage mapping procedure, read were firstly mapped to the transcriptome reference for precision and then mapped to the genome assembly for sensitivity.
 
 We used to mark mapping stages with numbers. In this document, mapping stages are: 
-* `1-1`: exact matching to Araport11 transcripts
-* `1-2`: exact matching to splicing junctions inferred from RNAseq data
-* `2-1`: 95% identity matches to Ararpot11 transcripts, both ends (4bps) of the alignments must be exact matches
-* `2-2`: 95% identity matches to splicing junctions inferred from RNAseq data, both ends (4bps) of the alignments must be exact matches
-* `3-1` & `3-2`: direct mapping to Arabidopsis genome with default and fine setting, both ends (4bps) of the alignments must be exact matches
-* `4-1`: 95% identity matches to Ararpot11 transcripts
-* `4-2`: 95% identity matches to splicing junctions inferred from RNAseq data
-* `5-1` & `5-2`: direct mapping to Arabidopsis genome with default and fine setting
+* [`1-1`](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#1-1-exact-matching-to-araport11-transcripts): exact matching to Araport11 transcripts
+* [`1-2`](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#1-2-exact-matching-to-splicing-junctions-inferred-from-rnaseq-data): exact matching to splicing junctions inferred from RNAseq data
+* [`2-1`](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#2-1-95-identity-matches-to-ararpot11-transcripts-both-ends-4bps-of-the-alignments-must-be-exact-matches): 95% identity matches to Ararpot11 transcripts, both ends (4bps) of the alignments must be exact matches
+* [`2-2`](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#2-2-95-identity-matches-to-splicing-junctions-inferred-from-rnaseq-data-both-ends-4bps-of-the-alignments-must-be-exact-matches): 95% identity matches to splicing junctions inferred from RNAseq data, both ends (4bps) of the alignments must be exact matches
+* [`3-1` & `3-2`](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#3-1--3-2-direct-mapping-to-arabidopsis-genome-with-default-and-fine-setting-both-ends-4bps-of-the-alignments-must-be-exact-matches): direct mapping to Arabidopsis genome with default and fine setting, both ends (4bps) of the alignments must be exact matches
+* [`4-1`](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#4-1-95-identity-matches-to-ararpot11-transcripts): 95% identity matches to Ararpot11 transcripts
+* [`4-2`](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#4-2-95-identity-matches-to-splicing-junctions-inferred-from-rnaseq-data): 95% identity matches to splicing junctions inferred from RNAseq data
+* [`5-1` & `5-2`](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#5-1--5-2-direct-mapping-to-arabidopsis-genome-with-default-and-fine-setting): direct mapping to Arabidopsis genome with default and fine setting
 
 Commands in this document are not only for multiplexed Riboseq reads. They can be applied to separate FASTQ files. Most perl oneliners will be attached with generated commands (lines started with "CMD:") from our real practices.
 
