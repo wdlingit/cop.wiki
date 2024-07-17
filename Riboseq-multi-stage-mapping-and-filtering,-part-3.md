@@ -89,22 +89,27 @@ AAAACGGGGGGGGCAAGTGTTCTTCGG     10      5       3       2       0       0       
 wdlin@comp02:somewhere$ ls multiply0/*.name.bam | perl -ne '
     chomp; 
     /(.+?)\./; 
-    $cmd="java misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -quiet true -filter top true -filter multi -min 2 | samtools view -Sbo $1.multi.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; 
+    $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -quiet true -filter top true -filter multi -min 2 | samtools view -Sbo $1.multi.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; 
     print "\nCMD: $cmd\n"; 
     #system $cmd;
 '
 
+CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM multiply0/root-ctr-0h-r1.name.bam -O /dev/stdout -quiet true -filter top true -filter multi -min 2 | samtools view -Sbo multiply0/root-ctr-0h-r1.multi.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+(...)
+```
+
+```
 wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne '
     chomp; 
     push @list,"-M SAM $_"; 
     if(eof){ 
-        $cmd="java rnaseq.MappingInfoRecover ".join(" ",@list)." -O MULTI -multi true"; 
+        $cmd="java -classpath rackj.jar:sam-1.89.jar rnaseq.MappingInfoRecover ".join(" ",@list)." -O MULTI -multi true"; 
         print "\nCMD: $cmd\n"; 
         #system $cmd 
     }
 '
 
-wdlin@comp02:somewhere/multiply0$ java rnaseq.TranscriptomeRecover -GFF ../DB/Araport11.strand.cgff -model /dev/null -exon MULTI.exonInfo -intron MULTI.intronInfo -O MULTI
+wdlin@comp02:somewhere/multiply0$ java -classpath rackj.jar:sam-1.89.jar rnaseq.TranscriptomeRecover -GFF ../DB/Araport11.strand.cgff -model /dev/null -exon MULTI.exonInfo -intron MULTI.intronInfo -O MULTI
 program: TranscriptomeRecover
 canonical GFF filename (-GFF): ../DB/Araport11.strand.cgff
 exon filename (-exon): MULTI.exonInfo
@@ -124,12 +129,11 @@ Reporting
 wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne '
     chomp; 
     /(.+?)\./; 
-    $cmd="java rnaseq.RPKMComputer -GFF MULTI.extdCGFF -M SAM $_ -O $1.multi"; 
+    $cmd="java -classpath rackj.jar:sam-1.89.jar rnaseq.RPKMComputer -GFF MULTI.extdCGFF -M SAM $_ -O $1.multi"; 
     print "\nCMD: $cmd\n"; 
     #system $cmd
 '
 
-(get top multi-high regions)
 wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne '
     next if /^#/; 
     chomp; 
@@ -178,7 +182,6 @@ wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne '
     }
 ' | head -15 > multihigh.list
 
-(CGFF for filtering)
 wdlin@comp01:somewhere/multiply0$ cat MULTI.extdCGFF | perl -ne '
     if($.==1){ 
         open(FILE,"<multihigh.list"); 
@@ -242,7 +245,7 @@ GffRoot
     mRNA*
       exon*
 
-wdlin@comp01:somewhere/DB$ java misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O rRNAtRNA.cgff -GE tRNA:rRNA exon
+wdlin@comp01:somewhere/DB$ java -classpath rackj.jar:sam-1.89.jar misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O rRNAtRNA.cgff -GE tRNA:rRNA exon
 ID attribute (-idAttr) not assigned, using default: ID
 parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
 program: CanonicalGFF
@@ -254,18 +257,16 @@ parent attribute list (-parentAttr)): [Parent, Derives_from]
 intron preserving (-IP)): false
 
 (pick alignments hitting rRNA+tRAN regions)
-wdlin@comp01:somewhere$ sbatch -J pick -c 4 --wrap="java misc.AlignmentFilter2 -M SAM riboseq_merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF DB/rRNAtRNA.cgff | samtools view -Sbo riboseq_merged.rRNAtRNA.bam -T DB/TAIR10_chr_all.fas /dev/stdin"
+wdlin@comp01:somewhere$ sbatch -J pick -c 4 --wrap="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM riboseq_merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF DB/rRNAtRNA.cgff | samtools view -Sbo riboseq_merged.rRNAtRNA.bam -T DB/TAIR10_chr_all.fas /dev/stdin"
 
 (pick alignments hitting multi high regions)
-wdlin@comp01:somewhere$ sbatch -J pick -c 4 --wrap="java misc.AlignmentFilter2 -M SAM riboseq_merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF multiply0/selected.cgff | samtools view -Sbo riboseq_merged.multihigh.bam -T DB/TAIR10_chr_all.fas /dev/stdin"
+wdlin@comp01:somewhere$ sbatch -J pick -c 4 --wrap="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM riboseq_merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF multiply0/selected.cgff | samtools view -Sbo riboseq_merged.multihigh.bam -T DB/TAIR10_chr_all.fas /dev/stdin"
 
 (necessary merge for filter bases)
 wdlin@comp01:somewhere$ samtools merge -fn riboseq_merged.filterBase1.bam riboseq_merged.rRNAtRNA.bam riboseq_merged.multihigh.bam
 
 (filtering)
 wdlin@comp01:somewhere$ sbatch -J select -c 30 --wrap="SplitSelector.pl --split 10 --reverse 1 BAM riboseq_merged.filterBase1.bam BAM riboseq_merged.merged.bam riboseq_merged.filter1.bam"
-
-wdlin@comp01:somewhere$ sbatch -J select -c 30 --wrap="SplitSelector.pl --split 10 --reverse 1 BAM riboseq_merged.rRNAtRNA.bam BAM riboseq_merged.merged.bam riboseq_merged.filter2.bam"
 ```
 
 ```
