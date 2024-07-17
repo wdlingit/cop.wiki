@@ -560,22 +560,113 @@ wdlin@comp02:somewhere$ ls *.4-2.*.sam | perl -ne '
 CMD: cat merged.4-2.filtered.sam merged.4-2.unmapped.sam | sam2fas.pl /dev/stdin merged.4-2.tmp.fasta
 ```
 
-### `5-1`
+### `5-1` & `5-2`: direct mapping to Arabidopsis genome with default and fine setting
 
-(5-1/5-2 based on 3-1/3-2 without ExactEnd filtering)
-wdlin@comp02:somewhere$ ls *.3-?.bam | perl -ne 'chomp; /(.+?)\.(.+?)\./; $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo $1.$2.tmp.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; system $cmd'
+Steps of these two stages were similar with those of `3-1` and `3-2`. The only exception is that the filtering option `-filter ExactEnds 4` were removed, i.e., not requiring exact matches at the two ends. However, we didn't redo the mapping steps because the mapping process using BLAT were time consuming. Considering that all alignments had already been done in steps `3-1` and `3-2`, all we need to do was to extract them from `merged.3-1.tmp.bam` and `merged.3-2.tmp.bam`.
+```
+wdlin@comp02:somewhere$ ls *.3-?.bam | perl -ne '
+    chomp; 
+    /(.+?)\.(.+?)\./; 
+    $cmd="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun $_ -O /dev/stdout -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo $1.$2.tmp.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; 
+    print "\nCMD: $cmd\n"; 
+    #system $cmd
+'
 
+CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun merged.3-1.bam -O /dev/stdout -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo merged.3-1.tmp.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+
+CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAMun merged.3-2.bam -O /dev/stdout -quiet true -filter ID 0.95 -filter J 2 -filter minB 8 -filter J reset -filter indel deletion -mode maximum -max 1000 | samtools view -Sbo merged.3-2.tmp.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+```
+The two generated commands were doing almost the same filtering but not requiring exact matches at the two ends. That is, the two output BAM files, `merged.3-1.tmp.bam` and `merged.3-2.tmp.bam` were supersets of `merged.3-1.tmp.bam` and `merged.3-2.tmp.bam`, respectively.
+
+Also, because the filtering criteria was relaxed, `merged.3-1.tmp.bam` and `merged.3-2.tmp.bam` might contain reads in common. To exclude reads have qualified alignments in `merged.3-1.tmp.bam` from `merged.3-2.tmp.bam`, we applied `SplitSelector.pl`. To make this script work with large BAM files, be sure to follow [these steps for installing some perl modules](https://sourceforge.net/p/rackj/code/HEAD/tree/tags/trunk/scripts/PerlLib/README.txt). In short, `SplitSelector.pl` reads two lists and makes selections on the second list based on the first list and options. In this example, the `SplitSelector.pl` was to select BAM records from `merged.3-2.tmp0.bam` (renamed from `merged.3-2.tmp.bam`) by excluding reads in BAM file `merged.3-1.tmp.bam` (`--reverse 1` for reversed selection). The output file was named `merged.3-2.tmp.bam`. In so doing, we have updated `merged.3-2.tmp.bam` contained no reads in common with ``merged.3-1.tmp.bam`.
+```
 wdlin@comp02:somewhere$ mv merged.3-2.tmp.bam merged.3-2.tmp0.bam
 
-wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 --reverse 1 BAM merged.3-1.tmp.bam BAM merged.3-2.tmp0.bam merged.3-2.tmp.bam"
+wdlin@comp02:somewhere$ SplitSelector.pl --split 10 --reverse 1 BAM merged.3-1.tmp.bam BAM merged.3-2.tmp0.bam merged.3-2.tmp.bam
 
-wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 FASTA merged.4-2.tmp.fasta BAM merged.3-1.tmp.bam merged.5-1.pass.bam"
-
-wdlin@comp02:somewhere$ sbatch -c 20 --wrap="SplitSelector.pl --split 10 FASTA merged.4-2.tmp.fasta BAM merged.3-2.tmp.bam merged.5-2.pass.bam"
-
-(remove empty bam files, none)
-wdlin@comp02:somewhere$ ls *.pass.bam *.translated.bam | perl -ne 'print if not /target/' | perl -ne 'chomp; $cmd="samtools view $_ | head -1000 | sam_filter.pl -ID 1.1 -msg $_ /dev/null /dev/null"; system $cmd' | perl -ne 'chomp; /\((.+?)\).+reads: (\d+)/; print "$1\t$2\n"' | perl -ne 'chomp; @t=split; $cmd="rm $t[0]"; if($t[1]==0){ print "$cmd\n"; system $cmd }'
-
-(merge)
-wdlin@comp02:somewhere$ ls *.pass.bam *.translated.bam | perl -ne 'print if /^merge/ && (not /target/)' | perl -ne 'chomp; /(.+?)\./; push @{$hash{$1}},$_; if(eof){ for $key (sort keys %hash){ $cmd="samtools merge -fn $key.merged.bam @{$hash{$key}}"; print "\nCMD: $cmd\n"; system $cmd } }'
+wdlin@comp02:somewhere$ SplitSelector.pl
+Usage:  SplitSelector.pl [options] <listFile format {LIST|FASTA|FASTQ|SAM|BAM}> <listFile> <seqFile format {FASTA|FASTQ|SAM|BAM}> <seqFile> <outputFile>
+Options:
+   --idBy list="<ID|SEQ>"
+   --idBy seq="<ID|SEQ|PROG \"...\">"
+   --space list="<w>"           replace space characters in read IDs with <w> on listFile. (default: no replacement)
+   --space seq="<w>"            replace space characters in read IDs with <w> on seqFile. (default: no replacement)
+   --slash list="<x>"           replace slash characters (/) in read IDs with <x> on listFile. (default: no replacement)
+   --slash seq="<x>"            replace slash characters (/) in read IDs with <x> on seqFile. (default: no replacement)
+   --idTrim <y>                 trim last <y> characters of sequence IDs for hash keys. (default: 0)
+   --noPair                     remove a hash key if two or more IDs generate this same key. (default: 0)
+   --mateOnly                   select only mate reads. (default: 0)
+   --reverse                    reverse selection. (default: 0)
+   --report <RAW|FASTA|ID|SEQ>
+   --split <z>                  split seqFile into <z> files for parallel selection (defalut: 1).
+   --noSplitSameID              not to split same sequence ID (default: 1)
+   --tmpdir <dir>               assign a directory to generate the temporary directory, for <z> greater than 1. (default: current working dir)
+   --dump                       dump lookup IDs only (default: no dump)
 ```
+
+Recall that `merged.4-2.tmp.fasta` was containing all reads not qualified in all above stages (from `1-*` to `4-*`), and we have `merged.3-1.tmp.bam` and `merged.3-2.tmp.bam` containing alignments made by BLAT without filtering on alignment ends. Applying `SplitSelector.pl` again should let us obtain alignments for stages `5-1` and `5-2` without rerunning the time consuming BLAT processes.
+```
+wdlin@comp02:somewhere$ SplitSelector.pl --split 10 FASTA merged.4-2.tmp.fasta BAM merged.3-1.tmp.bam merged.5-1.pass.bam
+
+wdlin@comp02:somewhere$ SplitSelector.pl --split 10 FASTA merged.4-2.tmp.fasta BAM merged.3-2.tmp.bam merged.5-2.pass.bam
+```
+
+### Merge BAM files of pass alignments from all stages
+
+Some stages might produce no alignments when the total number of Riboseq reads was low. The following perl oneliner was applied to see if any BAM file contains no alignments. In our this case, there is no such BAM files.
+```
+wdlin@comp02:somewhere$ ls *.pass.bam *.translated.bam | perl -ne '
+    print if not /target/
+' | perl -ne '
+    chomp; 
+    $cmd="samtools view $_ | head -1000 | sam_filter.pl -ID 1.1 -msg $_ /dev/null /dev/null"; system $cmd
+' | perl -ne '
+    chomp; 
+    /\((.+?)\).+reads: (\d+)/; 
+    print "$1\t$2\n"
+' | perl -ne '
+    chomp; 
+    @t=split; 
+    $cmd="rm $t[0]"; 
+    if($t[1]==0){ 
+        print "\nCMD: $cmd\n"; 
+        #system $cmd 
+    }
+'
+```
+
+The following perl oneliner was used to generate a command for combining BAM files of pass alignments. Note that all above steps produced BAM files sorted by name so that the `-n` option was applied for `samtools merge`.
+```
+wdlin@comp02:somewhere$ ls *.pass.bam *.translated.bam | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    push @{$hash{$1}},$_; 
+    if(eof){ 
+        for $key (sort keys %hash){ 
+            $cmd="samtools merge -fn $key.merged.bam @{$hash{$key}}"; 
+            print "\nCMD: $cmd\n"; 
+            #system $cmd 
+        } 
+    }
+'
+
+CMD: samtools merge -fn merged.merged.bam merged.1-1.translated.bam merged.1-2.translated.bam merged.2-1.pass.bam merged.2-2.pass.bam merged.3-1.pass.bam merged.3-2.pass.bam merged.4-1.pass.bam merged.4-2.pass.bam merged.5-1.pass.bam merged.5-2.pass.bam
+```
+
+### Real numbers
+
+| sample | root-ctr-0h-r1 | root-ctr-0h-r2 | root-ctr-0h-r3 | root-ctr-0h-r4 | shoot-ctr-0h-r1 | shoot-ctr-0h-r2 | shoot-ctr-0h-r3 | shoot-ctr-0h-r4 |
+|-----|-----|-----|-----|-----|-----|-----|-----|-----|
+| #read (25~50bps) | 57,485,656 | 67,069,781 | 53,221,915 | 55,725,679 | 59,291,669 | 52,932,987 | 61,515,314 | 64,121,338 |
+| 1-1 | 37,303,514 | 43,484,682 | 33,466,131 | 32,998,508 | 37,387,833 | 30,684,389 | 37,374,588 | 41,243,699 |
+| 1-2 | 5,874 | 3,339 | 1,580 | 7,508 | 5,243 | 3,897 | 7,512 | 2,294 |
+| 2-1 | 1,459,963 | 1,428,306 | 1,288,558 | 810,410 | 2,903,377 | 1,237,592 | 2,450,520 | 1,308,064 |
+| 2-2 | 1,047 | 504 | 235 | 1,160 | 583 | 241 | 763 | 172 |
+| 3-1 | 443,840 | 891,183 | 361,960 | 927,978 | 469,497 | 446,371 | 348,467 | 597,956 |
+| 3-2 | 470,724 | 407,718 | 288,529 | 376,342 | 374,567 | 299,812 | 306,810 | 248,776 |
+| 4-1 | 12,571,122 | 17,145,748 | 13,243,792 | 16,137,106 | 14,090,490 | 16,855,643 | 14,662,137 | 16,906,860 |
+| 4-2 | 1,058 | 509 | 238 | 965 | 722 | 602 | 985 | 349 |
+| 5-1 | 1,088,251 | 1,090,234 | 1,111,191 | 1,101,176 | 697,123 | 781,785 | 577,874 | 1,057,908 |
+| 5-2 | 498,313 | 206,906 | 357,688 | 187,871 | 198,793 | 180,734 | 148,247 | 130,469 |
+| merged | 53,843,706 | 64,659,129 | 50,119,902 | 52,549,024 | 56,128,228 | 50,491,066 | 55,877,903 | 61,496,547 |
+| % | 94% | 96% | 94% | 94% | 95% | 95% | 91% | 96% |
