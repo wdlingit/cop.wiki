@@ -100,7 +100,7 @@ wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne '
     if(eof){ 
         $cmd="java rnaseq.MappingInfoRecover ".join(" ",@list)." -O MULTI -multi true"; 
         print "\nCMD: $cmd\n"; 
-        system $cmd 
+        #system $cmd 
     }
 '
 
