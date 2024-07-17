@@ -11,6 +11,9 @@ We used to mark mapping stages with numbers. In this document, mapping stages ar
 * [`4-1`](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#4-1-95-identity-matches-to-ararpot11-transcripts): 95% identity matches to Ararpot11 transcripts
 * [`4-2`](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#4-2-95-identity-matches-to-splicing-junctions-inferred-from-rnaseq-data): 95% identity matches to splicing junctions inferred from RNAseq data
 * [`5-1` & `5-2`](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#5-1--5-2-direct-mapping-to-arabidopsis-genome-with-default-and-fine-setting): direct mapping to Arabidopsis genome with default and fine setting
+# the [finalized merge step](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#merge-bam-files-of-pass-alignments-from-all-stages)
+
+We also provide [some real numbers](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2#real-numbers) when applying this multi stage mapping procedure on our Riboseq datasets.
 
 Commands in this document are not only for multiplexed Riboseq reads. They can be applied to separate FASTQ files. Most perl oneliners will be attached with generated commands (lines started with "CMD:") from our real practices.
 
@@ -654,6 +657,8 @@ CMD: samtools merge -fn merged.merged.bam merged.1-1.translated.bam merged.1-2.t
 ```
 
 ### Real numbers
+
+Here are Riboseq read counts in the multi stage mapping procedure from one of our study.
 
 | sample | root-ctr-0h-r1 | root-ctr-0h-r2 | root-ctr-0h-r3 | root-ctr-0h-r4 | shoot-ctr-0h-r1 | shoot-ctr-0h-r2 | shoot-ctr-0h-r3 | shoot-ctr-0h-r4 |
 |-----|-----|-----|-----|-----|-----|-----|-----|-----|
