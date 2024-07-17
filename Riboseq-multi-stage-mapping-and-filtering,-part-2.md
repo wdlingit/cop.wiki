@@ -619,8 +619,6 @@ wdlin@comp02:somewhere$ SplitSelector.pl --split 10 FASTA merged.4-2.tmp.fasta B
 Some stages might produce no alignments when the total number of Riboseq reads was low. The following perl oneliner was applied to see if any BAM file contains no alignments. In our this case, there is no such BAM files.
 ```
 wdlin@comp02:somewhere$ ls *.pass.bam *.translated.bam | perl -ne '
-    print if not /target/
-' | perl -ne '
     chomp; 
     $cmd="samtools view $_ | head -1000 | sam_filter.pl -ID 1.1 -msg $_ /dev/null /dev/null"; system $cmd
 ' | perl -ne '
