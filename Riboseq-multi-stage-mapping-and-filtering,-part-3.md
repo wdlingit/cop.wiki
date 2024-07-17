@@ -3,24 +3,24 @@
 ### Read demultiplexing
 
 ```
-wdlin@comp02:/RAID1/working/R418/20240423_Schmidt$ mkdir multiply0
+wdlin@comp02:somewhere$ mkdir multiply0
 
 (extract alignments for each samples)
-wdlin@comp02:/RAID1/working/R418/20240423_Schmidt$ samtools view riboseq_merged.merged.bam | perl -ne 'if($.==1){ open(FILE,"<merged.freq"); $line=<FILE>; @samples=split(/\s+/,$line); shift @samples; while($line=<FILE>){ @s=split(/\s+/,$line); $seq=shift @s; for($idx=0;$idx<@s;$idx++){ $freq{$seq}{$samples[$idx]}=$s[$idx] } } close FILE } chomp; @t=split; $seq=$t[9]; if($t[1]&16){ $seq=reverse $seq; $seq=~tr/ACGT/TGCA/ } $len=length($seq); $strand="forward"; $strand="reverse" if $t[1]&16; for $sample (@samples){ $hash{$sample}{$_}+=$freq{$seq}{$sample} if $freq{$seq}{$sample}>0 } if(eof STDIN){ for $filename (keys %hash){ open(FILE,">multiply0/$filename.sam"); for $rec (keys %{$hash{$filename}}){ @t=split(/\s+/,$rec); $id=$t[0]; for $x (1..$hash{$filename}{$rec}){ $t[0]="$id\_$x"; $rec=join("\t",@t); print FILE "$rec\n" } } close FILE } }'
+wdlin@comp02:somewhere$ samtools view riboseq_merged.merged.bam | perl -ne 'if($.==1){ open(FILE,"<merged.freq"); $line=<FILE>; @samples=split(/\s+/,$line); shift @samples; while($line=<FILE>){ @s=split(/\s+/,$line); $seq=shift @s; for($idx=0;$idx<@s;$idx++){ $freq{$seq}{$samples[$idx]}=$s[$idx] } } close FILE } chomp; @t=split; $seq=$t[9]; if($t[1]&16){ $seq=reverse $seq; $seq=~tr/ACGT/TGCA/ } $len=length($seq); $strand="forward"; $strand="reverse" if $t[1]&16; for $sample (@samples){ $hash{$sample}{$_}+=$freq{$seq}{$sample} if $freq{$seq}{$sample}>0 } if(eof STDIN){ for $filename (keys %hash){ open(FILE,">multiply0/$filename.sam"); for $rec (keys %{$hash{$filename}}){ @t=split(/\s+/,$rec); $id=$t[0]; for $x (1..$hash{$filename}{$rec}){ $t[0]="$id\_$x"; $rec=join("\t",@t); print FILE "$rec\n" } } close FILE } }'
 
-wdlin@comp02:/RAID1/working/R418/20240423_Schmidt$ ls multiply?/*.sam | perl -ne 'chomp; /(.+?)\./; $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7  -o $1.name.bam /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J sort --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+wdlin@comp02:somewhere$ ls multiply?/*.sam | perl -ne 'chomp; /(.+?)\./; $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7  -o $1.name.bam /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J sort --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
 
-wdlin@comp02:/RAID1/working/R418/20240423_Schmidt$ rm multiply?/*.sam
+wdlin@comp02:somewhere$ rm multiply?/*.sam
 ```
 
 ### Identify regions extensively covered by multi reads
 
 ```
 (select reads with at least two TOP alignments)
-wdlin@comp02:/RAID1/working/R418/20240423_Schmidt$ ls multiply0/*.name.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -quiet true -filter top true -filter multi -min 2 | samtools view -Sbo $1.multi.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J filter --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+wdlin@comp02:somewhere$ ls multiply0/*.name.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java misc.AlignmentFilter2 -M SAM $_ -O /dev/stdout -quiet true -filter top true -filter multi -min 2 | samtools view -Sbo $1.multi.bam -T DB/TAIR10_chr_all.fas /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J filter --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
 
 (MappingInfoRecover & TranscriptomeRecover)
-wdlin@comp02:/RAID1/working/R418/20240423_Schmidt/multiply0$ ls *.multi.bam | perl -ne 'chomp; push @list,"-M SAM $_"; if(eof){ $cmd="java rnaseq.MappingInfoRecover ".join(" ",@list)." -O MULTI -multi true"; print "$cmd\n"; system $cmd }'
+wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne 'chomp; push @list,"-M SAM $_"; if(eof){ $cmd="java rnaseq.MappingInfoRecover ".join(" ",@list)." -O MULTI -multi true"; print "$cmd\n"; system $cmd }'
 java rnaseq.MappingInfoRecover -M SAM riboseq_root_ES_r1_R1.multi.bam -M SAM riboseq_root_ES_r2_R1.multi.bam -M SAM riboseq_root_ES_r3_R1.multi.bam -M SAM riboseq_root_ES_r4_R1.multi.bam -M SAM riboseq_root_nFe_r1_R1.multi.bam -M SAM riboseq_root_nFe_r2_R1.multi.bam -M SAM riboseq_root_nFe_r3_R1.multi.bam -M SAM riboseq_root_nFe_r4_R1.multi.bam -M SAM riboseq_shoot_ES_r1_R1.multi.bam -M SAM riboseq_shoot_ES_r2_R1.multi.bam -M SAM riboseq_shoot_ES_r4_R1.multi.bam -M SAM riboseq_shoot_nFe_r1_R1.multi.bam -M SAM riboseq_shoot_nFe_r2_R1.multi.bam -M SAM riboseq_shoot_nFe_r4_R1.multi.bam -O MULTI -multi true
 program: MappingInfoRecover
 mapping method/filename (-M):
@@ -45,7 +45,7 @@ minimum block (-min): 8
 check mate-pair (-mate, 0 for no check): 0
 include multi reads (-multi): true
 
-wdlin@comp02:/RAID1/working/R418/20240423_Schmidt/multiply0$ java rnaseq.TranscriptomeRecover -GFF ../DB/Araport11.strand.cgff -model /dev/null -exon MULTI.exonInfo -intron MULTI.intronInfo -O MULTI
+wdlin@comp02:somewhere/multiply0$ java rnaseq.TranscriptomeRecover -GFF ../DB/Araport11.strand.cgff -model /dev/null -exon MULTI.exonInfo -intron MULTI.intronInfo -O MULTI
 program: TranscriptomeRecover
 canonical GFF filename (-GFF): ../DB/Araport11.strand.cgff
 exon filename (-exon): MULTI.exonInfo
@@ -63,10 +63,10 @@ Intron boundry adjustment process
 Reporting
 
 (RPKMComputer)
-wdlin@comp02:/RAID1/working/R418/20240423_Schmidt/multiply0$ ls *.multi.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java rnaseq.RPKMComputer -GFF MULTI.extdCGFF -M SAM $_ -O $1.multi"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J rpkm --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD'
+wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne 'chomp; /(.+?)\./; $cmd="java rnaseq.RPKMComputer -GFF MULTI.extdCGFF -M SAM $_ -O $1.multi"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 4 -J rpkm --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD'
 
 (get top multi-high regions)
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt/multiply0$ cat *.multi.geneRPKM | perl -ne 'next if /^#/; chomp; @token=split; $hash{$token[0]}+=$token[2]; $sum+=$token[2]; if(eof){ for $key (sort {$hash{$b}<=>$hash{$a}} keys %hash){ $add+=$hash{$key}/$sum; print "$key\t$hash{$key}\t$add\n" } }' | head -20
+wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne 'next if /^#/; chomp; @token=split; $hash{$token[0]}+=$token[2]; $sum+=$token[2]; if(eof){ for $key (sort {$hash{$b}<=>$hash{$a}} keys %hash){ $add+=$hash{$key}/$sum; print "$key\t$hash{$key}\t$add\n" } }' | head -20
 AT2G01010       224357763.833333        0.248122134975787
 AT3G41768       224357759.333333        0.496244264974925
 AT3G06365       98350346.8333333        0.60501205448643
@@ -89,17 +89,17 @@ ATCG01170       2180987 0.98353839575705
 ATCG00960       2180987 0.985950396757365
 
 (take first 15 regions for multi high filtering)
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt/multiply0$ cat *.multi.geneRPKM | perl -ne 'next if /^#/; chomp; @token=split; $hash{$token[0]}+=$token[2]; $sum+=$token[2]; if(eof){ for $key (sort {$hash{$b}<=>$hash{$a}} keys %hash){ $add+=$hash{$key}/$sum; print "$key\t$hash{$key}\t$add\n" } }' | head -15 > multihigh.list
+wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne 'next if /^#/; chomp; @token=split; $hash{$token[0]}+=$token[2]; $sum+=$token[2]; if(eof){ for $key (sort {$hash{$b}<=>$hash{$a}} keys %hash){ $add+=$hash{$key}/$sum; print "$key\t$hash{$key}\t$add\n" } }' | head -15 > multihigh.list
 
 (CGFF for filtering)
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt/multiply0$ cat MULTI.extdCGFF | perl -ne 'if($.==1){ open(FILE,"<multihigh.list"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $hash{$s[0]}=1 } close FILE } if(/^>(\S+)/){ $flag=0; $flag=1 if exists $hash{$1} } print if $flag' > selected.cgff
+wdlin@comp01:somewhere/multiply0$ cat MULTI.extdCGFF | perl -ne 'if($.==1){ open(FILE,"<multihigh.list"); while($line=<FILE>){ chomp $line; @s=split(/\s+/,$line); $hash{$s[0]}=1 } close FILE } if(/^>(\S+)/){ $flag=0; $flag=1 if exists $hash{$1} } print if $flag' > selected.cgff
 ```
 
 ### Read filtering
 
 ```
 (build non-coding database: rRNA+tRNA)
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt/DB$ cat Araport11_GFF3_genes_transposons.201606.gff.features
+wdlin@comp01:somewhere/DB$ cat Araport11_GFF3_genes_transposons.201606.gff.features
 GffRoot
   gene*
     mRNA*
@@ -140,7 +140,7 @@ GffRoot
     mRNA*
       exon*
 
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt/DB$ java misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O rRNAtRNA.cgff -GE tRNA:rRNA exon
+wdlin@comp01:somewhere/DB$ java misc.CanonicalGFF -I Araport11_GFF3_genes_transposons.201606.gff -O rRNAtRNA.cgff -GE tRNA:rRNA exon
 ID attribute (-idAttr) not assigned, using default: ID
 parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
 program: CanonicalGFF
@@ -152,25 +152,25 @@ parent attribute list (-parentAttr)): [Parent, Derives_from]
 intron preserving (-IP)): false
 
 (pick alignments hitting rRNA+tRAN regions)
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt$ sbatch -J pick -c 4 --wrap="java misc.AlignmentFilter2 -M SAM riboseq_merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF DB/rRNAtRNA.cgff | samtools view -Sbo riboseq_merged.rRNAtRNA.bam -T DB/TAIR10_chr_all.fas /dev/stdin"
+wdlin@comp01:somewhere$ sbatch -J pick -c 4 --wrap="java misc.AlignmentFilter2 -M SAM riboseq_merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF DB/rRNAtRNA.cgff | samtools view -Sbo riboseq_merged.rRNAtRNA.bam -T DB/TAIR10_chr_all.fas /dev/stdin"
 
 (pick alignments hitting multi high regions)
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt$ sbatch -J pick -c 4 --wrap="java misc.AlignmentFilter2 -M SAM riboseq_merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF multiply0/selected.cgff | samtools view -Sbo riboseq_merged.multihigh.bam -T DB/TAIR10_chr_all.fas /dev/stdin"
+wdlin@comp01:somewhere$ sbatch -J pick -c 4 --wrap="java misc.AlignmentFilter2 -M SAM riboseq_merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF multiply0/selected.cgff | samtools view -Sbo riboseq_merged.multihigh.bam -T DB/TAIR10_chr_all.fas /dev/stdin"
 
 (necessary merge for filter bases)
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt$ samtools merge -fn riboseq_merged.filterBase1.bam riboseq_merged.rRNAtRNA.bam riboseq_merged.multihigh.bam
+wdlin@comp01:somewhere$ samtools merge -fn riboseq_merged.filterBase1.bam riboseq_merged.rRNAtRNA.bam riboseq_merged.multihigh.bam
 
 (filtering)
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt$ sbatch -J select -c 30 --wrap="SplitSelector.pl --split 10 --reverse 1 BAM riboseq_merged.filterBase1.bam BAM riboseq_merged.merged.bam riboseq_merged.filter1.bam"
+wdlin@comp01:somewhere$ sbatch -J select -c 30 --wrap="SplitSelector.pl --split 10 --reverse 1 BAM riboseq_merged.filterBase1.bam BAM riboseq_merged.merged.bam riboseq_merged.filter1.bam"
 
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt$ sbatch -J select -c 30 --wrap="SplitSelector.pl --split 10 --reverse 1 BAM riboseq_merged.rRNAtRNA.bam BAM riboseq_merged.merged.bam riboseq_merged.filter2.bam"
+wdlin@comp01:somewhere$ sbatch -J select -c 30 --wrap="SplitSelector.pl --split 10 --reverse 1 BAM riboseq_merged.rRNAtRNA.bam BAM riboseq_merged.merged.bam riboseq_merged.filter2.bam"
 ```
 
 ```
 (extract alignments for each samples)
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt$ samtools view riboseq_merged.filter1.bam | perl -ne 'if($.==1){ open(FILE,"<merged.freq"); $line=<FILE>; @samples=split(/\s+/,$line); shift @samples; while($line=<FILE>){ @s=split(/\s+/,$line); $seq=shift @s; for($idx=0;$idx<@s;$idx++){ $freq{$seq}{$samples[$idx]}=$s[$idx] } } close FILE } chomp; @t=split; $seq=$t[9]; if($t[1]&16){ $seq=reverse $seq; $seq=~tr/ACGT/TGCA/ } $len=length($seq); $strand="forward"; $strand="reverse" if $t[1]&16; for $sample (@samples){ $hash{$sample}{$_}+=$freq{$seq}{$sample} if $freq{$seq}{$sample}>0 } if(eof STDIN){ for $filename (keys %hash){ open(FILE,">multiply1/$filename.sam"); for $rec (keys %{$hash{$filename}}){ @t=split(/\s+/,$rec); $id=$t[0]; for $x (1..$hash{$filename}{$rec}){ $t[0]="$id\_$x"; $rec=join("\t",@t); print FILE "$rec\n" } } close FILE } }'
+wdlin@comp01:somewhere$ samtools view riboseq_merged.filter1.bam | perl -ne 'if($.==1){ open(FILE,"<merged.freq"); $line=<FILE>; @samples=split(/\s+/,$line); shift @samples; while($line=<FILE>){ @s=split(/\s+/,$line); $seq=shift @s; for($idx=0;$idx<@s;$idx++){ $freq{$seq}{$samples[$idx]}=$s[$idx] } } close FILE } chomp; @t=split; $seq=$t[9]; if($t[1]&16){ $seq=reverse $seq; $seq=~tr/ACGT/TGCA/ } $len=length($seq); $strand="forward"; $strand="reverse" if $t[1]&16; for $sample (@samples){ $hash{$sample}{$_}+=$freq{$seq}{$sample} if $freq{$seq}{$sample}>0 } if(eof STDIN){ for $filename (keys %hash){ open(FILE,">multiply1/$filename.sam"); for $rec (keys %{$hash{$filename}}){ @t=split(/\s+/,$rec); $id=$t[0]; for $x (1..$hash{$filename}{$rec}){ $t[0]="$id\_$x"; $rec=join("\t",@t); print FILE "$rec\n" } } close FILE } }'
 
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt$ ls multiply?/*.sam | perl -ne 'chomp; /(.+?)\./; $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7 -o $1.name.bam /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J sort --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+wdlin@comp01:somewhere$ ls multiply?/*.sam | perl -ne 'chomp; /(.+?)\./; $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7 -o $1.name.bam /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J sort --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
 
-wdlin@comp01:/RAID1/working/R418/20240423_Schmidt$ rm multiply?/*.sam
+wdlin@comp01:somewhere$ rm multiply?/*.sam
 ```
