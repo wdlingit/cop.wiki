@@ -17,12 +17,15 @@ wdlin@comp02:somewhere$ samtools view merged.merged.bam | perl -ne '
         $line=<FILE>; 
         @samples=split(/\s+/,$line); 
         shift @samples; 
+        for $sample (@samples){ 
+            open($fh{$sample},">multiply0/$sample.sam"); 
+        } 
         while($line=<FILE>){ 
             @s=split(/\s+/,$line); 
             $seq=shift @s; 
             for($idx=0;$idx<@s;$idx++){ 
                 $freq{$seq}{$samples[$idx]}=$s[$idx] 
-            }
+            } 
         } 
         close FILE 
     } 
@@ -33,26 +36,12 @@ wdlin@comp02:somewhere$ samtools view merged.merged.bam | perl -ne '
         $seq=reverse $seq; 
         $seq=~tr/ACGT/TGCA/ 
     } 
-    $len=length($seq); 
-    $strand="forward"; 
-    $strand="reverse" if $t[1]&16; 
+    $id=$t[0]; 
     for $sample (@samples){ 
-        $hash{$sample}{$_}+=$freq{$seq}{$sample} if $freq{$seq}{$sample}>0 
-    } 
-    
-    if(eof STDIN){ 
-        for $filename (keys %hash){ 
-            open(FILE,">multiply0/$filename.sam"); 
-            for $rec (keys %{$hash{$filename}}){ 
-                @t=split(/\s+/,$rec); 
-                $id=$t[0]; 
-                for $x (1..$hash{$filename}{$rec}){ 
-                    $t[0]="$id\_$x"; 
-                    $rec=join("\t",@t); 
-                    print FILE "$rec\n" 
-                } 
-            } 
-            close FILE 
+        for $x (1..$freq{$seq}{$sample}){ 
+            $t[0]="$id\_$x"; 
+            $rec=join("\t",@t); 
+            print {$fh{$sample}} "$rec\n" 
         } 
     }
 '
@@ -62,7 +51,7 @@ wdlin@comp02:somewhere$ samtools view merged.merged.bam | perl -ne '
 wdlin@comp02:somewhere$ ls multiply?/*.sam | perl -ne '
     chomp; 
     /(.+?)\./; 
-    $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7  -o $1.name.bam /dev/stdin"; 
+    $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7 -o $1.name.bam /dev/stdin"; 
     print "\nCMD: $cmd\n"; 
     #system $cmd;
 '
