@@ -85,6 +85,9 @@ AAAACGGGGGGGGCAAGTGTTCTTCGG     10      5       3       2       0       0       
 
 ### Identify regions extensively covered by multi reads
 
+For removing potential rRNA reads from Riboseq datasets, there are a number of options. For example, we can use a scanning tool like [sortmerna](https://github.com/sortmerna/sortmerna), or removing reads matching to rRNA regions. In addition to aforementioned database method, we found that genomic regions extensively mapped by multi reads (reads mapping to multiple locations in the genome) could be rRNA-related. In this section, we present the procedure to identify these regions.
+
+The following perl oneliner was used to generate commands that select alignments of multiply mapped reads from all `*.name.bam` made in our last step. The selection was controlled by filter options `-filter top true -filter multi -min 2` that retain reads if they had more than 2 the-same-best alignments. Selected alignments were saved in `*.multi.bam` files.
 ```
 wdlin@comp02:somewhere$ ls multiply0/*.name.bam | perl -ne '
     chomp; 
@@ -98,6 +101,7 @@ CMD: java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM multipl
 (...)
 ```
 
+The next generated command was used to collect mapped regions of alignments in `*.multi.bam`. Output files were prefixed by `MULTI`.
 ```
 wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne '
     chomp; 
@@ -108,7 +112,11 @@ wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne '
         #system $cmd 
     }
 '
+CMD: java -classpath rackj.jar:sam-1.89.jar rnaseq.MappingInfoRecover -M SAM root-ctr-0h-r1.multi.bam -M SAM root-ctr-0h-r2.multi.bam -M SAM root-ctr-0h-r3.multi.bam -M SAM root-ctr-0h-r4.multi.bam -M SAM shoot-ctr-0h-r1.multi.bam -M SAM shoot-ctr-0h-r2.multi.bam -M SAM shoot-ctr-0h-r3.multi.bam -M SAM shoot-ctr-0h-r4.multi.bam -O MULTI -multi true
+```
 
+The next command was to combine collected mapped region with existing genome annotation. In this example, we combined regions mapped by multiply mapped reads with coordinates of gene loci generated generated in [part 0](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-0#extract-transcriptome-coordinates-from-the-genome-annotation-gff3) (in file `../DB/Araport11.strand.cgff`). The output file `MULTI.extdCGFF` stored updated coordinates of gene loci. For example, by comparing `MULTI.extdCGFF` with the original file, it was found that `AT1G02480` was extended by 3bps. Unannotated regions mapped by Riboseq multi reads were marked `NOVEL_*`.
+```
 wdlin@comp02:somewhere/multiply0$ java -classpath rackj.jar:sam-1.89.jar rnaseq.TranscriptomeRecover -GFF ../DB/Araport11.strand.cgff -model /dev/null -exon MULTI.exonInfo -intron MULTI.intronInfo -O MULTI
 program: TranscriptomeRecover
 canonical GFF filename (-GFF): ../DB/Araport11.strand.cgff
@@ -126,6 +134,45 @@ Adjustment process
 Intron boundry adjustment process
 Reporting
 
+wdlin@comp02:somewhere/multiply0$ head MULTI.extdCGFF
+>AT1G01010      Chr1    3631    5899    +
+3631    3913
+3996    4276
+4486    4605
+4706    5095
+5174    5326
+5439    5899
+>AT1G01020      Chr1    6788    9130    -
+6788    7069
+7157    7232
+
+wdlin@comp02:somewhere/multiply0$ diff MULTI.extdCGFF ../DB/Araport11.strand.cgff | head
+1174,1175c1174,1175
+< >AT1G02480    Chr1    515491  515566  +
+< 515491        515566
+---
+> >AT1G02480    Chr1    515494  515566  +
+> 515494        515566
+1362,1363c1362,1363
+< >AT1G02760    Chr1    604397  604475  +
+< 604397        604475
+---
+
+wdlin@comp02:somewhere/multiply0$  cat MULTI.extdCGFF | grep -A 3 NOVEL | head
+>NOVEL_1        Chr1    1100205 1100241 +
+1100205 1100241
+>NOVEL_2        Chr1    1525258 1525309 +
+1525258 1525309
+>NOVEL_3        Chr1    6274207 6274235 +
+6274207 6274235
+>NOVEL_4        Chr1    8782580 8782636 +
+8782580 8782636
+>NOVEL_5        Chr1    8782641 8782674 +
+8782641 8782674
+```
+
+The following perl oneliner was applied to generate commands that compute read counts for all gene loci, based on the updated coordinates in `MULTI.extdCGFF`. Read count files we adopted were named `*.geneRKM`.
+```
 wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne '
     chomp; 
     /(.+?)\./; 
@@ -134,6 +181,12 @@ wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne '
     #system $cmd
 '
 
+CMD: java -classpath rackj.jar:sam-1.89.jar rnaseq.RPKMComputer -GFF MULTI.extdCGFF -M SAM root-ctr-0h-r1.multi.bam -O root-ctr-0h-r1.multi
+(...)
+```
+
+Accordingly, we applied the following perl oneliner to compute top loci that were mapped by most multi reads. It was found that the first five loci covered more than 95% of multi reads. *NOTE*: Example output in this block was from what we got when working with TAIR10 genome annotation. With Araport11, these `NOVEL` regions were annotated with some genes.
+```
 wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne '
     next if /^#/; 
     chomp; 
@@ -147,28 +200,20 @@ wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne '
         } 
     }
 ' | head -20
-AT2G01010       224357763.833333        0.248122134975787
-AT3G41768       224357759.333333        0.496244264974925
-AT3G06365       98350346.8333333        0.60501205448643
-AT2G03875       88336866.6666667        0.702705718302258
-ATCG00950       48437566.2773809        0.756273877266006
-ATCG01180       48435064.0392857        0.809839268950174
-AT3G06355       24600465        0.837045458711146
-AT2G01020       20325083.8333333        0.859523411370876
-AT3G41979       20325080.3333333        0.88200136015988
-AT4G05185       14362390.3331588        0.897885040278328
-AT4G05195       14360472.3349866        0.913766599240845
-AT4G05175       14358581.1771754        0.929646066730771
-ATCG01210       12830890.6666667        0.943836028029455
-ATCG00920       12829376.6666667        0.958024314962581
-AT2G01021       10541629.3333333        0.969682532318736
-AT2G03865       3739773.66666667        0.973818429426308
-ATCG01160       3304644.25      0.977473107439834
-ATCG00970       3303386.75      0.981126394756735
-ATCG01170       2180987 0.98353839575705
-ATCG00960       2180987 0.985950396757365
+NOVEL_812       231953466.326005        0.348210588410695
+NOVEL_116       231483020.326006        0.695714939139023
+NOVEL_802       59070349.3364712        0.784391868291566
+AT2G01021       58918537.1666666        0.872840895676514
+NOVEL_810       58918537.1666666        0.961289923061462
+NOVEL_1016      613508.211098237        0.962210926996282
+NOVEL_1020      408452.940652156        0.962824100151464
+NOVEL_1044      401538.747050331        0.96342689365826
+NOVEL_1079      379128.702668979        0.963996045008877
+NOVEL_1031      374496.258292516        0.964558242093159
+```
 
-(take first 15 regions for multi high filtering)
+So we applied the same perl oneliner again but just for picking the first five items. Finally, coordinates of regions extensively mapped by multi reads were saved in `selected.cgff`. For convenience, these regions were called *multi-high* regions.
+```
 wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne '
     next if /^#/; 
     chomp; @token=split; 
@@ -180,7 +225,7 @@ wdlin@comp01:somewhere/multiply0$ cat *.multi.geneRPKM | perl -ne '
             print "$key\t$hash{$key}\t$add\n" 
         } 
     }
-' | head -15 > multihigh.list
+' | head -5 > multihigh.list
 
 wdlin@comp01:somewhere/multiply0$ cat MULTI.extdCGFF | perl -ne '
     if($.==1){ 
@@ -198,9 +243,23 @@ wdlin@comp01:somewhere/multiply0$ cat MULTI.extdCGFF | perl -ne '
     }
     print if $flag
 ' > selected.cgff
+
+wdlin@comp01:somewhere/multiply0$ head selected.cgff
+>AT2G01021      Chr2    6116    8146    +
+6116    8146
+>NOVEL_116      Chr2    8214    9529    +
+8214    9529
+>NOVEL_802      Chr3    14192869        14193091        +
+14192869        14193091
+>NOVEL_810      Chr3    14200087        14202117        +
+14200087        14202117
+>NOVEL_812      Chr3    14202185        14203500        +
+14202185        14203500
 ```
 
 ### Read filtering
+
+In our practice, we used to remove reads mapping to rRNA and tRNA, as well as reads mapping to *multi-high* regions.
 
 ```
 (build non-coding database: rRNA+tRNA)
