@@ -343,7 +343,7 @@ wdlin@comp01:somewhere$ java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFil
                         samtools view -Sbo merged.multihigh.bam -T DB/TAIR10_chr_all.fas /dev/stdin
 ```
 
-Collected alignments (reads) in the two files were merged into file `merged.filterBase1.bam`. Note that all the BAM file were sorted by name. Finally, the filtering on `merged.merged.bam` was done by applying `SplitSelector.pl`. The `SplitSelector.pl` command here was to take `merged.filterBase1.bam` as a list, iterate alignments in `merged.merged.bam`, and output alignments (reads) not in `merged.filterBase1.bam`. Accordingly, `merged.filter1.bam` was storing multiplexing reads of all samples.
+Collected alignments (reads) in the two files were merged into file `merged.filterBase1.bam`. Note that all the BAM file were sorted by name. Finally, the filtering on `merged.merged.bam` was done by applying `SplitSelector.pl`. The `SplitSelector.pl` command here was to take `merged.filterBase1.bam` as a list, iterate alignments in `merged.merged.bam`, and output alignments (reads) not in `merged.filterBase1.bam` (option `reverse 1`). Accordingly, `merged.filter1.bam` was storing multiplex reads of all samples.
 ```
 (necessary merge for filter bases)
 wdlin@comp01:somewhere$ samtools merge -fn merged.filterBase1.bam merged.rRNAtRNA.bam merged.multihigh.bam
