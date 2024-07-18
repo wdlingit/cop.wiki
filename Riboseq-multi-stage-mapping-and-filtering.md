@@ -8,4 +8,4 @@ Refer the [environment setting](General-setup) for most of used tools. Please ra
 1. [Adapter removal and read multiplexing](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-1)
 2. [Multi stage mapping](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-2)
 3. [Filtering and read demultiplexing](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-3)
-4. Expression level computation
+4. [Expression level computation](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-4)
