@@ -87,7 +87,7 @@ AAAACGGGGGGGGCAAGTGTTCTTCGG     10      5       3       2       0       0       
 
 For removing potential rRNA reads from Riboseq datasets, there are a number of options. For example, we can use a scanning tool like [sortmerna](https://github.com/sortmerna/sortmerna), or removing reads matching to rRNA regions. In addition to aforementioned database method, we found that genomic regions extensively mapped by multi reads (reads mapping to multiple locations in the genome) could be rRNA-related. In this section, we present the procedure to identify these regions.
 
-The following perl oneliner was used to generate commands that select alignments of multiply mapped reads from all `*.name.bam` made in our last step. The selection was controlled by filter options `-filter top true -filter multi -min 2` that retain reads if they had more than 2 the-same-best alignments. Selected alignments were saved in `*.multi.bam` files.
+The following perl oneliner was used to generate commands that select alignments of multi reads from all `*.name.bam` made in our last step. The selection was controlled by filter options `-filter top true -filter multi -min 2` that retain reads if they had 2 or more *the-same-best* alignments. Selected alignments were saved in `*.multi.bam` files.
 ```
 wdlin@comp02:somewhere$ ls multiply0/*.name.bam | perl -ne '
     chomp; 
@@ -115,7 +115,7 @@ wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne '
 CMD: java -classpath rackj.jar:sam-1.89.jar rnaseq.MappingInfoRecover -M SAM root-ctr-0h-r1.multi.bam -M SAM root-ctr-0h-r2.multi.bam -M SAM root-ctr-0h-r3.multi.bam -M SAM root-ctr-0h-r4.multi.bam -M SAM shoot-ctr-0h-r1.multi.bam -M SAM shoot-ctr-0h-r2.multi.bam -M SAM shoot-ctr-0h-r3.multi.bam -M SAM shoot-ctr-0h-r4.multi.bam -O MULTI -multi true
 ```
 
-The next command was to combine collected mapped region with existing genome annotation. In this example, we combined regions mapped by multiply mapped reads with coordinates of gene loci generated generated in [part 0](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-0#extract-transcriptome-coordinates-from-the-genome-annotation-gff3) (in file `../DB/Araport11.strand.cgff`). The output file `MULTI.extdCGFF` stored updated coordinates of gene loci. For example, by comparing `MULTI.extdCGFF` with the original file, it was found that `AT1G02480` was extended by 3bps. Unannotated regions mapped by Riboseq multi reads were marked `NOVEL_*`.
+The next command was to combine collected mapped region with existing genome annotation. In this example, we combined regions mapped by multi reads with coordinates of gene loci generated generated in [part 0](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-0#extract-transcriptome-coordinates-from-the-genome-annotation-gff3) (in file `../DB/Araport11.strand.cgff`). The output file `MULTI.extdCGFF` stored updated coordinates of gene loci. For example, by comparing `MULTI.extdCGFF` with the original file, it was found that `AT1G02480` was extended by 3bps. Unannotated regions mapped by Riboseq multi reads were marked `NOVEL_*`.
 ```
 wdlin@comp02:somewhere/multiply0$ java -classpath rackj.jar:sam-1.89.jar rnaseq.TranscriptomeRecover -GFF ../DB/Araport11.strand.cgff -model /dev/null -exon MULTI.exonInfo -intron MULTI.intronInfo -O MULTI
 program: TranscriptomeRecover
@@ -171,7 +171,7 @@ wdlin@comp02:somewhere/multiply0$  cat MULTI.extdCGFF | grep -A 3 NOVEL | head
 8782641 8782674
 ```
 
-The following perl oneliner was applied to generate commands that compute read counts for all gene loci, based on the updated coordinates in `MULTI.extdCGFF`. Read count files we adopted were named `*.geneRKM`.
+The following perl oneliner was applied to generate commands that counting multi reads for all gene loci, based on the updated coordinates in `MULTI.extdCGFF`. Read count files we adopted were named `*.geneRKM`.
 ```
 wdlin@comp02:somewhere/multiply0$ ls *.multi.bam | perl -ne '
     chomp; 
@@ -316,23 +316,62 @@ parent attribute list (-parentAttr)): [Parent, Derives_from]
 intron preserving (-IP)): false
 
 (pick alignments hitting rRNA+tRAN regions)
-wdlin@comp01:somewhere$ sbatch -J pick -c 4 --wrap="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM riboseq_merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF DB/rRNAtRNA.cgff | samtools view -Sbo riboseq_merged.rRNAtRNA.bam -T DB/TAIR10_chr_all.fas /dev/stdin"
+wdlin@comp01:somewhere$ java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF DB/rRNAtRNA.cgff | samtools view -Sbo merged.rRNAtRNA.bam -T DB/TAIR10_chr_all.fas /dev/stdin
 
 (pick alignments hitting multi high regions)
-wdlin@comp01:somewhere$ sbatch -J pick -c 4 --wrap="java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM riboseq_merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF multiply0/selected.cgff | samtools view -Sbo riboseq_merged.multihigh.bam -T DB/TAIR10_chr_all.fas /dev/stdin"
+wdlin@comp01:somewhere$ java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF multiply0/selected.cgff | samtools view -Sbo merged.multihigh.bam -T DB/TAIR10_chr_all.fas /dev/stdin
 
 (necessary merge for filter bases)
-wdlin@comp01:somewhere$ samtools merge -fn riboseq_merged.filterBase1.bam riboseq_merged.rRNAtRNA.bam riboseq_merged.multihigh.bam
+wdlin@comp01:somewhere$ samtools merge -fn merged.filterBase1.bam merged.rRNAtRNA.bam merged.multihigh.bam
 
 (filtering)
-wdlin@comp01:somewhere$ sbatch -J select -c 30 --wrap="SplitSelector.pl --split 10 --reverse 1 BAM riboseq_merged.filterBase1.bam BAM riboseq_merged.merged.bam riboseq_merged.filter1.bam"
+wdlin@comp01:somewhere$ SplitSelector.pl --split 10 --reverse 1 BAM merged.filterBase1.bam BAM merged.merged.bam merged.filter1.bam
 ```
 
 ```
 (extract alignments for each samples)
-wdlin@comp01:somewhere$ samtools view riboseq_merged.filter1.bam | perl -ne 'if($.==1){ open(FILE,"<merged.freq"); $line=<FILE>; @samples=split(/\s+/,$line); shift @samples; while($line=<FILE>){ @s=split(/\s+/,$line); $seq=shift @s; for($idx=0;$idx<@s;$idx++){ $freq{$seq}{$samples[$idx]}=$s[$idx] } } close FILE } chomp; @t=split; $seq=$t[9]; if($t[1]&16){ $seq=reverse $seq; $seq=~tr/ACGT/TGCA/ } $len=length($seq); $strand="forward"; $strand="reverse" if $t[1]&16; for $sample (@samples){ $hash{$sample}{$_}+=$freq{$seq}{$sample} if $freq{$seq}{$sample}>0 } if(eof STDIN){ for $filename (keys %hash){ open(FILE,">multiply1/$filename.sam"); for $rec (keys %{$hash{$filename}}){ @t=split(/\s+/,$rec); $id=$t[0]; for $x (1..$hash{$filename}{$rec}){ $t[0]="$id\_$x"; $rec=join("\t",@t); print FILE "$rec\n" } } close FILE } }'
+wdlin@comp01:somewhere$ samtools view merged.filter1.bam | perl -ne '
+    if($.==1){ 
+        open(FILE,"<merged.freq"); 
+        $line=<FILE>; 
+        @samples=split(/\s+/,$line); 
+        shift @samples; 
+        for $sample (@samples){ 
+            open($fh{$sample},">multiply1/$sample.sam"); 
+        } 
+        while($line=<FILE>){ 
+            @s=split(/\s+/,$line); 
+            $seq=shift @s; 
+            for($idx=0;$idx<@s;$idx++){ 
+                $freq{$seq}{$samples[$idx]}=$s[$idx] 
+            } 
+        } 
+        close FILE 
+    } 
+    chomp; 
+    @t=split; 
+    $seq=$t[9]; 
+    if($t[1]&16){ 
+        $seq=reverse $seq; 
+        $seq=~tr/ACGT/TGCA/ 
+    } 
+    $id=$t[0]; 
+    for $sample (@samples){ 
+        for $x (1..$freq{$seq}{$sample}){ 
+            $t[0]="$id\_$x"; 
+            $rec=join("\t",@t); 
+            print {$fh{$sample}} "$rec\n" 
+        } 
+    }
+'
 
-wdlin@comp01:somewhere$ ls multiply?/*.sam | perl -ne 'chomp; /(.+?)\./; $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7 -o $1.name.bam /dev/stdin"; print "\nCMD: $cmd\n"; $sCMD="sbatch -c 20 -J sort --wrap \"$cmd\""; print "SLURM: $sCMD\n"; system $sCMD;'
+wdlin@comp01:somewhere$ ls multiply?/*.sam | perl -ne '
+    chomp; 
+    /(.+?)\./; 
+    $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7 -o $1.name.bam /dev/stdin"; 
+    print "\nCMD: $cmd\n"; 
+    #system $cmd;
+'
 
 wdlin@comp01:somewhere$ rm multiply?/*.sam
 ```
