@@ -261,7 +261,6 @@ wdlin@comp01:somewhere/multiply0$ head selected.cgff
 
 In our practice, we used to remove reads mapping to rRNA and tRNA, as well as reads mapping to *multi-high* regions. Our approach was to identify those regions, reads mapping to those regions, and remove those reads from `merged.merged.bam`. As multi-high regions were identified in the last session, we observed the feature hierarchy inside Araport11 GFF3 file and extract coordinates of rRNAs and tRNAs from Araport11 genome annotation.
 ```
-(build non-coding database: rRNA+tRNA)
 wdlin@comp01:somewhere/DB$ cat Araport11_GFF3_genes_transposons.Jun2016.gff.features
 GffRoot
   gene*
