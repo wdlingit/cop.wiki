@@ -656,7 +656,7 @@ CMD: samtools merge -fn merged.merged.bam merged.1-1.translated.bam merged.1-2.t
 
 ### Real numbers
 
-Here are Riboseq read counts in the multi stage mapping procedure from one of our study. The *direct araport11* row provides numbers of mapped reads by mapping reads only to Araport11 transcriptome using the mapping approach in [this page](https://github.com/wdlingit/cop/wiki/Ribo-seq-read-mapping) without applying the filtering step.
+Here are Riboseq read counts in the multi stage mapping procedure from one of our study. The *direct araport11* row provides numbers of mapped reads by mapping reads only to Araport11 transcriptome using the mapping approach in [this page](https://github.com/wdlingit/cop/wiki/Ribo-seq-read-mapping) without applying its filtering step.
 
 | sample | root-ctr-0h-r1 | root-ctr-0h-r2 | root-ctr-0h-r3 | root-ctr-0h-r4 | shoot-ctr-0h-r1 | shoot-ctr-0h-r2 | shoot-ctr-0h-r3 | shoot-ctr-0h-r4 |
 |-----|-----|-----|-----|-----|-----|-----|-----|-----|
