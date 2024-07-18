@@ -49,7 +49,7 @@ wdlin@comp02:somewhere$ samtools view merged.merged.bam | perl -ne '
 
 Since SAM files were space consuming, we applied the following perl oneliner to generate commands to sort SAM records by read names and saved them into BAM files. After that, SAM files were removed.
 ```
-wdlin@comp02:somewhere$ ls multiply?/*.sam | perl -ne '
+wdlin@comp02:somewhere$ ls multiply0/*.sam | perl -ne '
     chomp; 
     /(.+?)\./; 
     $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7 -o $1.name.bam /dev/stdin"; 
@@ -57,7 +57,7 @@ wdlin@comp02:somewhere$ ls multiply?/*.sam | perl -ne '
     #system $cmd;
 '
 
-wdlin@comp02:somewhere$ rm multiply?/*.sam
+wdlin@comp02:somewhere$ rm multiply0/*.sam
 ```
 
 Here are some observations on the demultiplexing. The first read in `multiply0/root-ctr-0h-r1.name.bam` is `seq2`, which was multiplied by 10 times. Its sequence is `AAAACGGGGGGGGCAAGTGTTCTTCGG` by looking up `merged.fasta`. In the frequency file `merged.freq`, the frequency of sequence  `AAAACGGGGGGGGCAAGTGTTCTTCGG` in `root-ctr-0h-r1` is exactly 10.
@@ -259,11 +259,10 @@ wdlin@comp01:somewhere/multiply0$ head selected.cgff
 
 ### Read filtering
 
-In our practice, we used to remove reads mapping to rRNA and tRNA, as well as reads mapping to *multi-high* regions.
-
+In our practice, we used to remove reads mapping to rRNA and tRNA, as well as reads mapping to *multi-high* regions. Our approach was to identify those regions, reads mapping to those regions, and remove those reads from `merged.merged.bam`. As multi-high regions were identified in the last session, we observed the feature hierarchy inside Araport11 GFF3 file and extract coordinates of rRNAs and tRNAs from Araport11 genome annotation.
 ```
 (build non-coding database: rRNA+tRNA)
-wdlin@comp01:somewhere/DB$ cat Araport11_GFF3_genes_transposons.201606.gff.features
+wdlin@comp01:somewhere/DB$ cat Araport11_GFF3_genes_transposons.Jun2016.gff.features
 GffRoot
   gene*
     mRNA*
@@ -315,12 +314,37 @@ ID attribute (-idAttr): ID
 parent attribute list (-parentAttr)): [Parent, Derives_from]
 intron preserving (-IP)): false
 
-(pick alignments hitting rRNA+tRAN regions)
-wdlin@comp01:somewhere$ java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF DB/rRNAtRNA.cgff | samtools view -Sbo merged.rRNAtRNA.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+wdlin@comp01:somewhere/DB$ head rRNAtRNA.cgff
+>AT2G01010.1    Chr2    3706    5513    +
+3706    5513
+>AT2G01020.1    Chr2    5782    5945    +
+5782    5945
+>AT3G41768.1    Chr3    14197677        14199484        +
+14197677        14199484
+>AT3G41979.1    Chr3    14199753        14199916        +
+14199753        14199916
+>ATCG00920.1    ChrC    101012  102502  +
+101012  102502
+```
+Note that tRNAs and rRNAs were both composed by exons in the Araport11 GFF3, so we applied option `-GE tRNA:rRNA exon` for extracting exon regions belonging to tRNAs and rRNAs and organized them under individual tRNAs and rRNAs. Coordinates were saved in file `rRNAtRNA.cgff`.
 
-(pick alignments hitting multi high regions)
-wdlin@comp01:somewhere$ java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 -M SAM merged.merged.bam -O /dev/stdout -quiet true -filter gene -GFF multiply0/selected.cgff | samtools view -Sbo merged.multihigh.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+Next two commands were to collect reads mapping to tRNA/rRNA regions and multi-high regions, respectively. Collected alignments (reads) were saved in files `merged.rRNAtRNA.bam` and `merged.multihigh.bam`.
+```
+wdlin@comp01:somewhere$ java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 \
+                        -M SAM merged.merged.bam \
+                        -O /dev/stdout -quiet true \
+                        -filter gene -GFF DB/rRNAtRNA.cgff | \
+                        samtools view -Sbo merged.rRNAtRNA.test.bam -T DB/TAIR10_chr_all.fas /dev/stdin
 
+wdlin@comp01:somewhere$ java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFilter2 \
+                        -M SAM merged.merged.bam \
+                        -O /dev/stdout -quiet true \
+                        -filter gene -GFF multiply0/selected.cgff | \
+                        samtools view -Sbo merged.multihigh.bam -T DB/TAIR10_chr_all.fas /dev/stdin
+```
+
+Collected alignments (reads) in the two files were merged into file `merged.filterBase1.bam`. Note that all the BAM file were sorted by name. Finally, the filtering on `merged.merged.bam` was done by applying `SplitSelector.pl`. The `SplitSelector.pl` command here was to take `merged.filterBase1.bam` as a list, iterate alignments in `merged.merged.bam`, and output alignments (reads) not in `merged.filterBase1.bam`. Accordingly, `merged.filter1.bam` was storing multiplexing reads of all samples.
+```
 (necessary merge for filter bases)
 wdlin@comp01:somewhere$ samtools merge -fn merged.filterBase1.bam merged.rRNAtRNA.bam merged.multihigh.bam
 
@@ -328,6 +352,7 @@ wdlin@comp01:somewhere$ samtools merge -fn merged.filterBase1.bam merged.rRNAtRN
 wdlin@comp01:somewhere$ SplitSelector.pl --split 10 --reverse 1 BAM merged.filterBase1.bam BAM merged.merged.bam merged.filter1.bam
 ```
 
+Applying the same demultiplexing perl oneliner as the one at beginning of this document, and the same samtools command, demultiplexed alignment files were saved as `multiply1/*.name.bam`.
 ```
 (extract alignments for each samples)
 wdlin@comp01:somewhere$ samtools view merged.filter1.bam | perl -ne '
@@ -365,7 +390,7 @@ wdlin@comp01:somewhere$ samtools view merged.filter1.bam | perl -ne '
     }
 '
 
-wdlin@comp01:somewhere$ ls multiply?/*.sam | perl -ne '
+wdlin@comp01:somewhere$ ls multiply1/*.sam | perl -ne '
     chomp; 
     /(.+?)\./; 
     $cmd="samtools view -Sbo /dev/stdout -T DB/TAIR10_chr_all.fas $_ | samtools sort -n -m 7G -@ 7 -o $1.name.bam /dev/stdin"; 
@@ -373,5 +398,5 @@ wdlin@comp01:somewhere$ ls multiply?/*.sam | perl -ne '
     #system $cmd;
 '
 
-wdlin@comp01:somewhere$ rm multiply?/*.sam
+wdlin@comp01:somewhere$ rm multiply1/*.sam
 ```
