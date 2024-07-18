@@ -656,7 +656,7 @@ CMD: samtools merge -fn merged.merged.bam merged.1-1.translated.bam merged.1-2.t
 
 ### Real numbers
 
-Here are Riboseq read counts in the multi stage mapping procedure from one of our study.
+Here are Riboseq read counts in the multi stage mapping procedure from one of our study. The *direct araport11* row provides numbers of mapped reads by mapping reads only to Araport11 transcriptome using the mapping approach in [this page](https://github.com/wdlingit/cop/wiki/Ribo-seq-read-mapping) without applying the filtering step.
 
 | sample | root-ctr-0h-r1 | root-ctr-0h-r2 | root-ctr-0h-r3 | root-ctr-0h-r4 | shoot-ctr-0h-r1 | shoot-ctr-0h-r2 | shoot-ctr-0h-r3 | shoot-ctr-0h-r4 |
 |-----|-----|-----|-----|-----|-----|-----|-----|-----|
@@ -673,3 +673,45 @@ Here are Riboseq read counts in the multi stage mapping procedure from one of ou
 | 5-2 | 498,313 | 206,906 | 357,688 | 187,871 | 198,793 | 180,734 | 148,247 | 130,469 |
 | merged | 53,843,706 | 64,659,129 | 50,119,902 | 52,549,024 | 56,128,228 | 50,491,066 | 55,877,903 | 61,496,547 |
 | % | 94% | 96% | 94% | 94% | 95% | 95% | 91% | 96% |
+| direct araport11 | 53,233,842 | 63,164,986 | 49,378,730 | 50,914,378 | 55,501,811 | 49,702,987 | 55,370,073 | 60,523,342 |
+| % | 93% | 94% | 93% | 91% | 94% | 94% | 90% | 94% |
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
