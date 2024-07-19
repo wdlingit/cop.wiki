@@ -249,7 +249,7 @@ wdlin@comp03:somewhere$ ls *.1-2.tmp.fasta | perl -ne '
 
 CMD: Mapping.pl x merged.1-2.tmp.fasta merged.2-1.bam MappingBowtie.pl -target DB/Araport11.strand.model -p 20 -k 30 --gbar 151 --sensitive
 ```
-The generated command was to take `merged.1-2.tmp.fasta` (containing unqualified reads in stage `1-2`) as the input, mapping them to Araport11 transcripts using Bowtie2 (`MappingBowtie.pl -target DB/Araport11.strand.model`). Again, we asked Bowtie2 not to open gaps and report multiple qualified alignments under its `--sensitive` criteria. This time, the wrapper options `-ID` and `-SamTmp` were not applied because some sophisticated alignment filtering were needed when we did not require perfect matches using Bowtie2. Note that all reads with and without alignment records were saved in the output `merged.2-1.bam` file.
+The generated command was to take `merged.1-2.tmp.fasta` (containing unqualified reads in stage `1-2`) as the input and map them to Araport11 transcripts using Bowtie2 (`MappingBowtie.pl -target DB/Araport11.strand.model`). Again, we asked Bowtie2 not to open gaps and report multiple qualified alignments under its `--sensitive` criteria. This time, the wrapper options `-ID` and `-SamTmp` were not applied because some sophisticated alignment filtering were needed when we did not require perfect matches using Bowtie2. Note that all reads with and without alignment records were saved in the output `merged.2-1.bam` file.
 
 ```
 wdlin@comp03:somewhere$ ls *.2-1.bam | perl -ne '
