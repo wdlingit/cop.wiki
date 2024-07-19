@@ -42,7 +42,7 @@ wdlin@comp02:somewhere$ grep ">" Arabidopsis_thaliana.TAIR10.dna.toplevel.fa
 >Mt dna:chromosome chromosome:TAIR10:Mt:1:366924:1 REF
 >Pt dna:chromosome chromosome:TAIR10:Pt:1:154478:1 REF
 ```
-Note that sequence names in the assembly file were not the same as those in the GFF3 file. So we manually modified sequence names in the assembly file and save it in another filename `TAIR10_chr_all.fas`.
+Note that sequence names in the assembly file were not the same as those in the GFF3 file. So we manually modified sequence names in the assembly file and save it in another file named `TAIR10_chr_all.fas`.
 ```
 wdlin@comp02:somewhere$ grep ">" TAIR10_chr_all.fas
 >Chr1
