@@ -390,7 +390,7 @@ Reasons for the filter criteria (above points 2(ii) and 2(iv)):
 1. BLAT tends to randomly find matches of size down to 6bps when the two ends of a read have no good alignment to the genome.
 2. Limiting the intronic gap to 1000bps should further ensure that only reliable alignments were accepted. 1000bps seems a reasonable upper bound of intron sizes for arabidopsis. This also reduced the possibility to have randomly mapped 8bp blocks at the two ends.
 
-The last command of this stage was to collect reads without qualified into `merged.3-1.tmp.fasta` for the next stage.
+The last command of this stage was to collect reads without qualified alignments into `merged.3-1.tmp.fasta` for the next stage.
 ```
 wdlin@comp03:somewhere$ ls *.3-1.*.sam | perl -ne '
     chomp; 
