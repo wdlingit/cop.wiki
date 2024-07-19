@@ -1,6 +1,6 @@
 # Expression level computation
 
-Following steps in [Filtering and read demultiplexing](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-3), we have demultiplexed read alignment BAM files after filtering `multiply1/*.name.bam`. To compute Riboseq expression levels of mRNA, lnc_RNA, and ncRNA, we observed the feature hierarchy inside Araport11 GFF3 and extract coordinates of mRNAs, lnc_RNAs, and ncRNAs. Coordinates were saved in file `DB/base0.cgff`.
+Following steps in [Filtering and read demultiplexing](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-3), we have filtered and demultiplexed read alignment BAM files `multiply1/*.name.bam`. To compute Riboseq expression levels of mRNA, lnc_RNA, and ncRNA, we observed the feature hierarchy inside Araport11 GFF3 and extract coordinates of mRNAs, lnc_RNAs, and ncRNAs. Coordinates were saved in file `DB/base0.cgff`.
 ```
 wdlin@comp01:somewhere/DB$ cat Araport11_GFF3_genes_transposons.Jun2016.gff.features
 GffRoot
@@ -97,9 +97,9 @@ CMD: java -classpath rackj.jar:sam-1.89.jar rnaseq.RPKMComputer -GFF DB/base0.cg
 ```
 Points to be noticed for java program `rnaseq.RPKMComputer` (taking the first command for example):
 1. `-O multiply1/root-ctr-0h-r1.undir` assigned output *prefix* so the output RPKM file would be `multiply1/root-ctr-0h-r1.undir.geneRPKM`.
-2. `-ID 0.90` requried alignments to be with identity (#matches/read length) >=0.9. Recalled that we applied identity threshold 0.95 in all the stages so this option should be less effective.
-3. `-direction false` asked not to consider read orientation and the gene orientation. If this option was set to be `true`, only reads with the same orientation with a gene would be counted. In our this example, the difference is very small.
-4. `-min 2` asked the minimum overlapping between alignment blocks and exon blocks (of genes) to be 2bps. Recalled that we mapped Riboseq reads to Araport11 transcripts and then transform the alignments to transcripts to be alignments to the genome. Considering intronic gaps, it is possible that a Riboseq read nicely mapped to a transcript has a small alignment block that intersecting exons with only 2bps.
+2. `-ID 0.90` required alignments to be with identity (#matches/read length) >=0.9. Recalled that we applied identity threshold 0.95 in all the mapping stages so this option should be less effective.
+3. `-direction false` asked not to consider read orientation and the gene orientation. If this option was set to be `true`, only reads with the same orientation with a gene would be counted. In our this example, the difference between the two settings was very small.
+4. `-min 2` asked the minimum overlapping between alignment blocks and exon blocks (of genes) to be 2bps. Recalled that we mapped Riboseq reads to Araport11 transcripts and then transformed the alignments to transcripts to be alignments to the genome. Considering intronic gaps, it is possible that a Riboseq read nicely mapped to a transcript has a small alignment block that intersecting exons with only 2bps.
 5. `-ALL true` asked to check all alignment blocks.
 6. `-geneOnly true` take only reads mapping to genes as the denominator when computing RPKM values, but not all reads mapping to the genome. This setting was to avoid any non-filtered reads from unknown rRNA/tRNA regions to affect the RPKM computation.
 
@@ -137,7 +137,7 @@ shoot-ctr-0h-r3 4979891 379868  5359759
 shoot-ctr-0h-r4 1338573 130361  1468934
 ```
 
-The next command computed pearson correlations based on log-RPKM values.
+The next command computed pearson correlations between every two samples based on log-RPKM values.
 ```
 wdlin@comp01:somewhere/multiply1$ RPKMcorrelation.pl -log *.undir.geneRPKM > correlation.log.xls
 ```
