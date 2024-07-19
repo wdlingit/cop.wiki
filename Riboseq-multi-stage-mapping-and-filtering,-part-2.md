@@ -367,7 +367,7 @@ CMD: Mapping.pl -split 20 x merged.2-2.tmp.fasta merged.3-1.bam MappingBlat.pl -
 Points to be noticed:
 1. input file `merged.2-2.tmp.fasta` contained all unqualified reads from the last stage.
 2. wrapper option `-split 20` would split the input file into 20 shares and fork 20 processes (not threads) for running BLAT tasks.
-3. child wrapper `MappingBlat.pl` was applied for calling BLAT. Its option `-unmap` was to include unmapped reads in the output SAM/BAM file, where BLAT was not designed to include unmapped reads. The option `-md` was to add `MD` attributes into the SAM records. `-target` specified the database file for BLAT mapping.
+3. child wrapper [`MappingBlat.pl`](https://rackj.sourceforge.net/Mapping/index.html#MappingBlat) was applied for calling BLAT. Its option `-unmap` was to include unmapped reads in the output SAM/BAM file, where BLAT was not designed to include unmapped reads. The option `-md` was to add `MD` attributes into the SAM records. `-target` specified the database file for BLAT mapping.
 4. `-q=rna -t=dna` are BLAT options for mapping transcriptomic sequences to genome sequences.
 
 Accordingly, `merged.3-1.bam` saved all records (mapped and unmapped) for `merged.2-2.tmp.fasta`. The next perl oneliner was to generate the filtering command to deal with `merged.3-1.bam`.
