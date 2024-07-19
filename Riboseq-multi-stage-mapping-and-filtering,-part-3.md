@@ -7,7 +7,7 @@ Following the [Riboseq multiplexing steps](https://github.com/wdlingit/cop/wiki/
 2. `merged.freq`: a frequency file storing read frequencies in all samples, and
 3. `merged.merged.bam`: the BAM file storing qualified alignments of `merged.fasta`
 
-The following perl oneliner was applied to *demultiplex* alignments in `merged.merged.bam` and save SAM files int folder `multiply0`. In short, the perl oneliner read frequency information from `merged.freq`, duplicated alignments by different times according to the read frequencies in samples, and save duplicated alignments into SAM files.
+The following perl oneliner was applied to *demultiplex* alignments in `merged.merged.bam` and save SAM files int folder `multiply0`. In short, the perl oneliner read frequency information from `merged.freq`, duplicated alignments by different times according to the read frequencies in samples, and saved duplicated alignments into SAM files.
 ```
 wdlin@comp02:somewhere$ mkdir multiply0
 
@@ -85,7 +85,7 @@ AAAACGGGGGGGGCAAGTGTTCTTCGG     10      5       3       2       0       0       
 
 ### Identify regions extensively covered by multi reads
 
-For removing potential rRNA reads from Riboseq datasets, there are a number of options. For example, we can use a scanning tool like [sortmerna](https://github.com/sortmerna/sortmerna), or removing reads matching to rRNA regions. In addition to aforementioned database method, we found that genomic regions extensively mapped by multi reads (reads mapping to multiple locations in the genome) could be rRNA-related. In this section, we present the procedure to identify these regions.
+For removing potential rRNA reads from Riboseq datasets, there are a number of options. For example, we can use a scanning tool like [sortmerna](https://github.com/sortmerna/sortmerna), or removing reads matching to rRNA/tRNA regions. In addition to aforementioned database method, we found that genomic regions extensively mapped by multi reads (reads mapping to multiple locations in the genome) could be rRNA-related. In this section, we present the procedure to identify these regions.
 
 The following perl oneliner was used to generate commands that select alignments of multi reads from all `*.name.bam` made in our last step. The selection was controlled by filter options `-filter top true -filter multi -min 2` that retain reads if they had 2 or more *the-same-best* alignments. Selected alignments were saved in `*.multi.bam` files.
 ```
@@ -259,7 +259,7 @@ wdlin@comp01:somewhere/multiply0$ head selected.cgff
 
 ### Read filtering
 
-In our practice, we used to remove reads mapping to rRNA and tRNA, as well as reads mapping to *multi-high* regions. Our approach was to identify those regions, reads mapping to those regions, and remove those reads from `merged.merged.bam`. As multi-high regions were identified in the last session, we observed the feature hierarchy inside Araport11 GFF3 file and extract coordinates of rRNAs and tRNAs from Araport11 genome annotation.
+In our practice, we used to remove reads mapping to rRNA and tRNA, as well as reads mapping to *multi-high* regions. Our approach was to identify those regions, identify reads mapping to those regions, and remove those reads from `merged.merged.bam`. As multi-high regions were identified in the last session, we observed the feature hierarchy inside Araport11 GFF3 file and extract coordinates of rRNAs and tRNAs from Araport11 genome annotation.
 ```
 wdlin@comp01:somewhere/DB$ cat Araport11_GFF3_genes_transposons.Jun2016.gff.features
 GffRoot
@@ -342,7 +342,7 @@ wdlin@comp01:somewhere$ java -classpath rackj.jar:sam-1.89.jar misc.AlignmentFil
                         samtools view -Sbo merged.multihigh.bam -T DB/TAIR10_chr_all.fas /dev/stdin
 ```
 
-Collected alignments (reads) in the two files were merged into file `merged.filterBase1.bam`. Note that all the BAM file were sorted by name. Finally, the filtering on `merged.merged.bam` was done by applying `SplitSelector.pl`. The `SplitSelector.pl` command here was to take `merged.filterBase1.bam` as a list, iterate alignments in `merged.merged.bam`, and output alignments (reads) not in `merged.filterBase1.bam` (option `reverse 1`). Accordingly, `merged.filter1.bam` was storing multiplex reads of all samples.
+Collected alignments (reads) in the two files were merged into file `merged.filterBase1.bam`. Note that all the BAM file were sorted by name. Finally, the filtering on `merged.merged.bam` was done by applying `SplitSelector.pl`. The `SplitSelector.pl` command here was to take `merged.filterBase1.bam` as a list, iterate alignments in `merged.merged.bam`, and output alignments (reads) not in `merged.filterBase1.bam` (option `--reverse 1`). Accordingly, `merged.filter1.bam` was storing multiplex reads of all samples.
 ```
 (necessary merge for filter bases)
 wdlin@comp01:somewhere$ samtools merge -fn merged.filterBase1.bam merged.rRNAtRNA.bam merged.multihigh.bam
