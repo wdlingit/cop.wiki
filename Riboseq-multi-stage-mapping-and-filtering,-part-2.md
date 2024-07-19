@@ -565,7 +565,7 @@ CMD: cat merged.4-2.filtered.sam merged.4-2.unmapped.sam | sam2fas.pl /dev/stdin
 
 ### `5-1` & `5-2`: direct mapping to Arabidopsis genome with default and fine setting
 
-Steps of these two stages were similar with those of `3-1` and `3-2`. The only exception is that the filtering option `-filter ExactEnds 4` were removed, i.e., not requiring exact matches at the two ends. However, we didn't redo the mapping steps because the mapping process using BLAT were time consuming. Considering that all alignments had already been done in steps `3-1` and `3-2`, all we need to do was to extract them from `merged.3-1.tmp.bam` and `merged.3-2.tmp.bam`.
+Steps of these two stages were similar with those of `3-1` and `3-2`. The only exception is that the filtering option `-filter ExactEnds 4` were removed, i.e., not requiring exact matches at the two ends. However, we didn't redo the mapping steps because the mapping processes using BLAT were time consuming. Considering that all alignments had already been done in steps `3-1` and `3-2`, all we need to do was to extract them from `merged.3-1.tmp.bam` and `merged.3-2.tmp.bam`.
 ```
 wdlin@comp02:somewhere$ ls *.3-?.bam | perl -ne '
     chomp; 
