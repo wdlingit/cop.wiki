@@ -2,7 +2,7 @@ This is an index page pointing to parts of a complete procedure that we applied 
 
 Please note that, in all parts, there might be numbers of perl oneliners been applied. All perl oneliners work as simple scripts and there should be almost no needs to modify them. We used to save them in our process log so that necessary modification can be done without saving a large number of scripts for all different practices of our data processing.
 
-Refer the [environment setting](General-setup) for most of used tools. Please raise an issue if there is any questions.
+Refer the [environment setting](General-setup) for most of used tools. You may also try our [docker image](https://hub.docker.com/r/wdlin/rackj). Please raise an issue if there is any questions.
 
 0. [Database construction](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-0)
 1. [Adapter removal and read multiplexing](https://github.com/wdlingit/cop/wiki/Riboseq-multi-stage-mapping-and-filtering,-part-1)
