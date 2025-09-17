@@ -6,7 +6,7 @@ Most of my existing procedures require [rackj](https://rackj.sourceforge.net/), 
 	ubuntu@ubuntu20:~$ mkdir Tools
 	ubuntu@ubuntu20:~$ cd Tools/
 
-Download rackJ
+Download rackJ (check https://sourceforge.net/projects/rackj/files/ for any updated versions)
 
 	ubuntu@ubuntu20:~/Tools$ wget https://downloads.sourceforge.net/project/rackj/0.99a/rackJ.tar.gz
 	ubuntu@ubuntu20:~/Tools$ tar -zxvf rackJ.tar.gz
