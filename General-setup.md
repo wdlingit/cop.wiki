@@ -47,9 +47,11 @@ Set PATH environment into `~/.profile`
 	ubuntu@ubuntu20:~/Tools$ echo "PATH=\"/home/ubuntu/Tools/bowtie2-2.4.4-linux-x86_64:\$PATH\"" >> ~/.profile
 	ubuntu@ubuntu20:~/Tools$ echo "PATH=\"/home/ubuntu/Tools:\$PATH\"" >> ~/.profile
 	ubuntu@ubuntu20:~/Tools$ echo "INC=\"/home/ubuntu/Tools/rackJ/scripts/PerlLib\"" >> ~/.profile
+        ubuntu@ubuntu20:~/Tools$ echo "CLASSPATH=\"/home/ubuntu/Tools/rackJ/rackj.jar:/home/ubuntu/Tools/sam-1.89.jar\"" >> ~/.profile
 	ubuntu@ubuntu20:~/Tools$ echo "export PATH" >> ~/.profile
 	ubuntu@ubuntu20:~/Tools$ echo "export INC" >> ~/.profile
-	
+	ubuntu@ubuntu20:~/Tools$ echo "export CLASSPATH" >> ~/.profile
+
 	ubuntu@ubuntu20:~/Tools$ source ~/.profile
 
 ### Ant build rackJ
