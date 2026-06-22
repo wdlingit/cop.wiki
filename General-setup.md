@@ -11,7 +11,7 @@ Download rackJ (check https://sourceforge.net/projects/rackj/files/ for any upda
 	ubuntu@ubuntu20:~/Tools$ wget https://downloads.sourceforge.net/project/rackj/0.99a/rackJ.tar.gz
 	ubuntu@ubuntu20:~/Tools$ tar -zxvf rackJ.tar.gz
 
-Down related package, picard
+Download related package, picard
 
 	ubuntu@ubuntu20:~/Tools$ wget https://downloads.sourceforge.net/project/picard/sam-jdk/1.89/sam-1.89.jar
 
