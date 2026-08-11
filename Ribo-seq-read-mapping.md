@@ -2,6 +2,8 @@ Methods and wrap scripts described here are specifically for Arabidopsis thelian
 
 Please raise an issue if there is any questions.
 
+NOTE: This document is for [Vélez-Bermúdez _et al_. (2023) Protocol to measure ribosome density along mRNA transcripts of Arabidopsis thaliana tissues using Ribo-seq. STAR protocols](https://doi.org/10.1016/j.xpro.2023.102520) (PMID: 37597190)
+
 NOTE: by date 20240617, a minor modification on downloading TAIR10 genome assembly was done that the download source was changed to Ensembl.
 
 ### Files
