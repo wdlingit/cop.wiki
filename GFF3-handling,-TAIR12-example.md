@@ -1,9 +1,11 @@
-This document describes my process of handling Araport11 GFF3 file at date 20230223. Refer the [environment setting](General-setup) if needed.
+This document describes my process of handling Araport11 GFF3 file at date 20260910. Refer the [environment setting](General-setup) if needed.
 
-	ubuntu@ubuntu20:~$ date
-	Thu Feb 23 03:27:39 UTC 2023
-	ubuntu@ubuntu20:~$ wget https://www.arabidopsis.org/download_files/Genes/Araport11_genome_release/Araport11_GFF3_genes_transposons.current.gff.gz
-	ubuntu@ubuntu20:~$ gzip -d Araport11_GFF3_genes_transposons.current.gff.gz
+```
+ubuntu@ubuntu20:~$ date
+Thu Sep 10 11:32:23 CST 2026
+```
+
+
 
 ### Initial parse
 
