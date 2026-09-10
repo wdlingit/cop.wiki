@@ -378,3 +378,93 @@ $ cat TAIR12.description.txt | perl -MHTML::Entities -Xne '
     }
 ' > TAIR12.description.decoded.txt
 ```
+
+### Check: TAIR12 Chr1~5 + NCBI TAIR10.1 ChrC/ChrM
+
+Manually edit Col-CC_v2_genome.fasta and add ChrC and ChrM from GCF_000001735.4_TAIR10.1_genomic.fna and save them in `TAIR12.genome.fa`.
+```
+$ fixFasta.pl TAIR12.genome.fa TAIR12.genome.fixed.fa
+```
+
+Extract CDS coordinates for sequence generation.
+```
+$ java misc.CanonicalGFF -I TAIR12_1Feb26.ChrC_ChrM.fixed1.gff -O TAIR12.coding.cgff -GE mRNA CDS
+ID attribute (-idAttr) not assigned, using default: ID
+parent attribute list (-parentAttr) not assigned, using default: [Parent, Derives_from]
+program: CanonicalGFF
+input GFF file (-I): TAIR12_1Feb26.ChrC_ChrM.fixed1.gff
+output filename (-O): TAIR12.coding.cgff
+gene-exon feature pairs (-GE): [[mRNA, CDS]]
+ID attribute (-idAttr): ID
+parent attribute list (-parentAttr)): [Parent, Derives_from]
+intron preserving (-IP)): false
+```
+
+Generate CDS sequences and translate them.
+```
+$ SeqGen.pl TAIR12.coding.fasta TAIR12.genome.fixed.fa TAIR12.coding.cgff
+
+$ translate.pl TAIR12.coding.fasta TAIR12.coding.faa
+```
+
+Check translated sequences by checking `Stop` signs _inside_ protein sequences.
+```
+$ cat TAIR12.coding.faa | perl -ne 'chomp; if(/^>(\S+)/){ $id=$1 }else{ print "$id\n" if /\*./ }'
+ATMG01275.1
+ATMG00580.1
+ATMG00650.1
+```
+
+### Check: TAIR12 Chr1~5 + TAIR TAIR10 ChrC/ChrM
+
+Manually edit Col-CC_v2_genome.fasta and add TAIR10 ChrC and TAIR10 ChrM from the TAIR database and save them in `TAIR12.test.fa`.
+```
+$ fixFasta.pl TAIR12.test.fa TAIR12.test.fixed.fa
+```
+
+We applied the same extracted CDS coordinates for generating CDS sequences and translate them.
+```
+$ SeqGen.pl TAIR12.test.coding.fasta TAIR12.test.fixed.fa TAIR12.coding.cgff
+
+$ translate.pl TAIR12.test.coding.fasta TAIR12.test.coding.faa
+```
+
+Check translated sequences by checking `Stop` signs _inside_ protein sequences.
+```
+$ cat TAIR12.test.coding.faa | perl -ne 'chomp; if(/^>(\S+)/){ $id=$1 }else{ print "$id\n" if /\*./ }'
+ATMG00160.1
+ATMG00110.1
+ATMG00090.1
+ATMG00080.1
+ATMG00070.1
+ATMG00410.1
+ATMG01275.1
+ATMG01190.1
+ATMG01270.1
+ATMG01360.1
+ATMG00290.1
+ATMG00285.1
+ATMG00270.1
+ATMG00220.1
+ATMG00210.1
+ATMG00180.1
+ATMG00580.1
+ATMG00570.1
+ATMG00560.1
+ATMG00520.1
+ATMG00513.1
+ATMG00510.1
+ATMG00480.1
+ATMG01170.1
+ATMG01080.1
+ATMG00990.1
+ATMG00980.1
+ATMG00960.1
+ATMG00900.1
+ATMG00830.1
+ATMG00730.1
+ATMG00650.1
+ATMG00640.1
+```
+
+**NOTE**: It seems that `TAIR12 Chr1~5 + NCBI TAIR10.1 ChrC/ChrM` is the better choice.
